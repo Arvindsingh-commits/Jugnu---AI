@@ -3,45 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>About Jugnu AI & Desi AI Guides</title>
+  <title>About Jugnu AI — Powered by Arvind Singh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0b0f19; color: #e2e8f0; line-height: 1.7; margin: 0; padding: 20px; }
-    .container { max-width: 850px; margin: 30px auto; background: #131a2a; padding: 30px; border-radius: 16px; border: 1px solid #263147; }
-    h1, h2, h3 { color: #fbbf24; }
-    .card { background: #1c253b; padding: 18px; border-radius: 12px; margin-bottom: 16px; border-left: 4px solid #fbbf24; }
-    a { color: #38bdf8; text-decoration: none; }
-    .nav { margin-bottom: 20px; display: flex; gap: 15px; font-weight: 600; }
+    body { background: #090b10; color: #f3f4f6; font-family: 'Segoe UI', system-ui, sans-serif; }
+    .gold-text { background: linear-gradient(90deg, #fde047, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .card { background: #11151f; border: 1px solid #252b3b; }
   </style>
 </head>
-<body>
-  <div class="container">
-    <div class="nav">
-      <a href="index.html">← Back to Jugnu AI</a>
-      <a href="privacy.html">Privacy Policy & Contact</a>
+<body class="min-h-screen flex flex-col justify-between">
+  <header class="border-b border-gray-800 bg-gray-950/90 px-4 py-4">
+    <div class="max-w-4xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-10 h-10 rounded-full border border-yellow-400 object-cover" />
+        <div>
+          <h1 class="text-xl font-extrabold gold-text">Jugnu AI</h1>
+          <p class="text-xs text-gray-400">Powered by Arvind Singh</p>
+        </div>
+      </div>
+      <a href="index.html" class="px-4 py-2 rounded-xl bg-yellow-500 text-black font-bold text-xs hover:opacity-90">← Jugnu AI खोलें</a>
     </div>
-    <h1>About Jugnu AI — आपका अपना देसी AI साथी</h1>
-    <p><strong>Jugnu AI</strong> is an Indian artificial intelligence assistant built by <strong>Arvind Singh</strong> to make smart AI tools accessible in Hindi, Hinglish, English, and regional styles like Rajasthani/Marwari—completely free of cost.</p>
-    
-    <h2>Top Features of Jugnu AI</h2>
-    <div class="card">
-      <h3>1. Multilingual & Voice AI Assistant</h3>
-      <p>Ask questions by typing or speaking directly into your microphone. Jugnu AI understands natural Indian English, Hindi, and regional tones to deliver clear, helpful answers.</p>
-    </div>
-    <div class="card">
-      <h3>2. Free AI Image Generator</h3>
-      <p>Turn your imagination into high-resolution artwork, posters, and social media visuals in seconds using text prompts.</p>
-    </div>
-    <div class="card">
-      <h3>3. Smart Study & Homework Helper</h3>
-      <p>Upload photos of textbook questions, handwritten notes, or PDF documents to get step-by-step explanations for school and college subjects.</p>
-    </div>
+  </header>
 
-    <h2>Best Prompts to Try on Jugnu AI</h2>
-    <ul>
-      <li><strong>For Students:</strong> "Explain Newton's laws of motion in simple Hindi with daily life examples."</li>
-      <li><strong>For Coding:</strong> "Write a clean Python program for a calculator and explain every line."</li>
-      <li><strong>For Image Art:</strong> "Generate a royal golden tiger in a futuristic Indian palace, cinematic lighting."</li>
-    </ul>
-  </div>
+  <main class="max-w-4xl mx-auto px-4 py-8 space-y-6">
+    <section class="card rounded-2xl p-6 space-y-3">
+      <h2 class="text-2xl font-bold gold-text">✨ Jugnu AI क्या है?</h2>
+      <p class="text-sm text-gray-300 leading-relaxed">
+        <strong>Jugnu AI</strong> एक आधुनिक, बहुभाषी (Hindi, Hinglish और English) आर्टिफ़िशियल इंटेलिजेंस प्लेटफ़ॉर्म है, जिसे रोज़मर्रा की पढ़ाई, कोडिंग, रिसर्च, डॉक्यूमेंट विश्लेषण और क्रिएटिव कामों को तेज़ और आसान बनाने के लिए तैयार किया गया है।
+      </p>
+    </section>
+
+    <section class="grid md:grid-cols-2 gap-4 text-sm">
+      <div class="card rounded-2xl p-5 space-y-1.5">
+        <h3 class="font-bold text-yellow-400">🎙️ Live Voice Call & Clean TTS</h3>
+        <p class="text-gray-400">फ़ोन कॉल की तरह सीधी बातचीत करें, बीच में बोलकर रोकें और साफ़ हिंदी/अंग्रेज़ी आवाज़ में जवाब सुनें।</p>
+      </div>
+      <div class="card rounded-2xl p-5 space-y-1.5">
+        <h3 class="font-bold text-yellow-400">🎨 AI Image Studio</h3>
+        <p class="text-gray-400">Realistic Photo, 3D Art, Pro Logo और Anime स्टाइल में अलग-अलग आकार की HD इमेज बनाएं।</p>
+      </div>
+      <div class="card rounded-2xl p-5 space-y-1.5">
+        <h3 class="font-bold text-yellow-400">📄 Multi-File & Document Creator</h3>
+        <p class="text-gray-400">एक साथ कई PDF, Word (.docx), CSV और फ़ोटो का विश्लेषण करें तथा सीधे PDF, Word और Excel रिपोर्ट डाउनलोड करें।</p>
+      </div>
+      <div class="card rounded-2xl p-5 space-y-1.5">
+        <h3 class="font-bold text-yellow-400">🧠 Smart Memory 2.0 & Workspaces</h3>
+        <p class="text-gray-400">Study, Coding, Research और Business के लिए अलग प्रोजेक्ट वर्कस्पेस और नियंत्रित मेमोरी सिस्टम।</p>
+      </div>
+    </section>
+
+    <section class="card rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div>
+        <h3 class="font-bold text-yellow-400 text-base">👨‍💻 Creator & Vision</h3>
+        <p class="text-sm text-gray-300 mt-1">Jugnu AI का निर्माण <strong>Arvind Singh</strong> द्वारा भारतीय यूज़र्स को एक सरल, सुरक्षित और शक्तिशाली AI साथी देने के उद्देश्य से किया गया है।</p>
+      </div>
+      <a href="index.html" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-bold text-sm shrink-0">अभी उपयोग करें →</a>
+    </section>
+  </main>
+
+  <footer class="border-t border-gray-800 py-4 text-center text-xs text-gray-400">
+    <a href="index.html" class="text-yellow-400 mx-2">Home</a> |
+    <a href="privacy.html" class="text-yellow-400 mx-2">Privacy Policy & Terms</a> |
+    <span class="ml-2">© 2026 Jugnu AI • Powered by Arvind Singh</span>
+  </footer>
 </body>
 </html>
