@@ -44,6 +44,8 @@
     .typing-dot:nth-child(2) { animation-delay: 0.2s; }
     .typing-dot:nth-child(3) { animation-delay: 0.4s; }
     @keyframes blink { 0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1.15); } }
+    @keyframes pulseRing { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.6); } 70% { transform: scale(1.03); box-shadow: 0 0 0 18px rgba(250, 204, 21, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); } }
+    .call-orb { animation: pulseRing 1.8s infinite; }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
   </style>
@@ -112,7 +114,7 @@
         <!-- Project Workspace Selector -->
         <div class="mt-3 card-bg border p-2.5 rounded-xl text-xs">
           <label class="block opacity-70 mb-1 font-semibold">🗂️ Project Workspace</label>
-          <select id="set-workspace" onchange="filterChatsByWorkspace()" class="w-full p-1.5 rounded panel-bg border text-xs outline-none text-yellow-400 font-semibold">
+          <select id="set-workspace" onchange="renderConversationList()" class="w-full p-1.5 rounded panel-bg border text-xs outline-none text-yellow-400 font-semibold">
             <option value="General">✨ General Chat</option>
             <option value="Study">📚 Study & Exam Prep</option>
             <option value="Coding">💻 Coding & Tech</option>
@@ -203,13 +205,15 @@
             <option value="gemini">🧠 Gemini (Smart)</option>
           </select>
 
+          <button onclick="startLiveVoiceCall()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-semibold">📞 <span class="hidden sm:inline">Live Call</span></button>
+
           <button onclick="openImageStudio()" class="px-2.5 py-1.5 rounded-lg bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 font-semibold">🎨 <span class="hidden sm:inline">Studio</span></button>
 
-          <button onclick="exportChat()" title="चैट रिपोर्ट डाउनलोड करें" class="px-2.5 py-1.5 rounded-lg card-bg border hidden sm:inline-block">📥</button>
+          <button onclick="exportChatWord()" title="Word (.doc) रिपोर्ट डाउनलोड करें" class="px-2.5 py-1.5 rounded-lg card-bg border hidden sm:inline-block">📄</button>
 
           <button onclick="toggleTheme()" id="theme-btn" title="Dark / Light Mode" class="px-2.5 py-1.5 rounded-lg card-bg border">☀️</button>
 
-          <button onclick="openNotesModal()" class="px-2.5 py-1.5 rounded-lg card-bg border">📝 <span class="hidden sm:inline">Diary</span></button>
+          <button onclick="openNotesModal()" class="px-2.5 py-1.5 rounded-lg card-bg border">🧠 <span class="hidden sm:inline">Memory</span></button>
         </div>
       </header>
 
@@ -227,7 +231,7 @@
         <div class="text-center opacity-80 mt-10 px-4 max-w-lg mx-auto">
           <div class="text-4xl mb-2">✨</div>
           <p class="text-xl font-bold gold-text">नमस्ते! मैं Jugnu AI हूँ।</p>
-          <p class="text-sm mt-1.5 opacity-75">बोलकर या लिखकर कुछ भी पूछें, फोटो/PDF भेजकर विश्लेषण कराएं, या Image Studio से HD तस्वीर बनाएं।</p>
+          <p class="text-sm mt-1.5 opacity-75">Live Voice Call से सीधी बात करें, एक साथ कई PDF/Word/फोटो अपलोड करें, या Image Studio से HD तस्वीर बनाएं।</p>
         </div>
       </div>
 
@@ -248,9 +252,9 @@
         </div>
 
         <div class="flex items-center gap-1.5 md:gap-2">
-          <label title="Photo, PDF या TXT भेजें" class="cursor-pointer p-3 rounded-xl card-bg border hover:border-yellow-400 shrink-0">
+          <label title="एक या कई Photo, PDF, Word (.docx), CSV भेजें" class="cursor-pointer p-3 rounded-xl card-bg border hover:border-yellow-400 shrink-0">
             📎
-            <input type="file" id="doc-upload" accept=".pdf,.txt,.csv,.png,.jpg,.jpeg,.webp" class="hidden" onchange="uploadAttachment(this)" />
+            <input type="file" id="doc-upload" multiple accept=".pdf,.txt,.csv,.docx,.png,.jpg,.jpeg,.webp" class="hidden" onchange="uploadAttachment(this)" />
           </label>
 
           <button onclick="toggleRecording()" id="mic-btn" title="बोलकर पूछें" class="p-3 rounded-xl card-bg border hover:border-yellow-400 shrink-0">
@@ -265,6 +269,30 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- LIVE VOICE CALL MODAL -->
+  <div id="voice-call-modal" class="hidden fixed inset-0 bg-gray-950/95 flex flex-col items-center justify-center p-6 z-50 text-white">
+    <div class="text-center max-w-md space-y-6">
+      <div class="w-28 h-28 mx-auto rounded-full bg-gradient-to-tr from-yellow-500 to-amber-400 flex items-center justify-center text-5xl text-black font-bold call-orb">
+        ✨
+      </div>
+      <div>
+        <h2 class="text-2xl font-extrabold gold-text">Jugnu AI — Live Voice Call</h2>
+        <p id="call-status-text" class="text-sm text-yellow-300 mt-2">🎙️ सुन रही हूँ... आप बोलना शुरू करें</p>
+      </div>
+      <div id="call-transcript-box" class="bg-gray-900/90 border border-gray-800 rounded-2xl p-4 text-xs text-gray-300 min-h-[80px] max-h-40 overflow-y-auto text-left">
+        बातचीत यहाँ दिखेगी...
+      </div>
+      <div class="flex items-center justify-center gap-4">
+        <button onclick="interruptCallSpeech()" class="px-5 py-3 rounded-full bg-yellow-500/20 border border-yellow-500 text-yellow-400 font-bold text-sm">
+          ✋ बीच में रोकें (Interrupt)
+        </button>
+        <button onclick="endLiveVoiceCall()" class="px-6 py-3 rounded-full bg-red-600 text-white font-bold text-sm">
+          📵 Call काटें
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- DEDICATED AI IMAGE STUDIO MODAL -->
@@ -316,19 +344,19 @@
     </div>
   </div>
 
-  <!-- NOTES & MEMORY MODAL -->
+  <!-- SMART MEMORY 2.0 & DIARY MODAL -->
   <div id="notes-modal" class="hidden fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
     <div class="panel-bg border rounded-2xl w-full max-w-lg p-5 space-y-4 max-h-[85vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
-        <h3 class="font-bold text-yellow-500">🧠 Smart Memory & 📝 Diary</h3>
+        <h3 class="font-bold text-yellow-500">🧠 Smart Memory 2.0 & 📝 Diary</h3>
         <button onclick="closeNotesModal()" class="opacity-70 hover:opacity-100">✖</button>
       </div>
       <div>
         <div class="flex justify-between items-center mb-1">
-          <span class="text-sm font-semibold">Saved Memories</span>
+          <span class="text-sm font-semibold">Saved Memories (Auto & Manual)</span>
           <button onclick="clearMemories()" class="text-xs text-red-400">🗑️ सब मिटाएं</button>
         </div>
-        <div id="memory-list" class="text-xs card-bg border p-2.5 rounded-lg space-y-1 max-h-28 overflow-y-auto"></div>
+        <div id="memory-list" class="text-xs card-bg border p-2.5 rounded-lg space-y-1.5 max-h-36 overflow-y-auto"></div>
       </div>
       <div class="space-y-2">
         <span class="text-sm font-semibold block">नया Note / Reminder जोड़ें</span>
@@ -351,6 +379,8 @@
     let mediaRecorder = null;
     let audioChunks = [];
     let isRecording = false;
+    let isCallActive = false;
+    let speechRec = null;
 
     fetch(`${API_URL}/`).then(() => {
       const st = document.getElementById("server-status");
@@ -480,10 +510,6 @@
       renderConversationList();
     }
 
-    function filterChatsByWorkspace() {
-      renderConversationList();
-    }
-
     function renderConversationList() {
       const q = (document.getElementById("chat-search").value || "").toLowerCase();
       const ws = document.getElementById("set-workspace").value;
@@ -606,12 +632,12 @@
       document.getElementById("jugnu-typing")?.remove();
     }
 
-    function exportChat() {
-      const text = document.getElementById("messages-box").innerText;
-      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    function exportChatWord() {
+      const htmlContent = `<html><head><meta charset='utf-8'></head><body><h2>Jugnu AI Report</h2>${document.getElementById("messages-box").innerHTML}</body></html>`;
+      const blob = new Blob([htmlContent], { type: "application/msword" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `Jugnu-AI-Report-${Date.now()}.txt`;
+      a.download = `Jugnu-AI-Document-${Date.now()}.doc`;
       a.click();
     }
 
@@ -628,11 +654,11 @@
       sendMessage();
     }
 
-    async function sendMessage() {
+    async function sendMessage(isCall = false) {
       const input = document.getElementById("chat-input");
       const prompt = input.value.trim();
       if (!prompt && !uploadedImageBase64) return;
-      const finalPrompt = prompt || "इस तस्वीर में क्या है? विस्तार से बताओ।";
+      const finalPrompt = prompt || "इन फाइलों / तस्वीरों का विस्तार से विश्लेषण करो।";
       lastUserPrompt = finalPrompt;
       input.value = "";
 
@@ -659,6 +685,7 @@
             ai_provider: document.getElementById("ai-provider").value,
             web_search_enabled: document.getElementById("toggle-search").checked,
             voice_response: document.getElementById("toggle-voice").checked,
+            is_voice_call: isCall,
             file_context: docToSend,
             uploaded_image_base64: imgToSend
           })
@@ -668,23 +695,78 @@
         currentConvId = data.conversation_id;
         appendMessage("assistant", data.reply, data.image_base64);
 
+        if (isCall && isCallActive) {
+          document.getElementById("call-transcript-box").innerHTML = `<b>आप:</b> ${finalPrompt}<br><br><b>Jugnu AI:</b> ${data.reply}`;
+        }
+
         if (data.audio_base64) {
           const audioBar = document.getElementById("audio-bar");
           const player = document.getElementById("tts-player");
           player.src = "data:audio/mp3;base64," + data.audio_base64;
-          audioBar.classList.remove("hidden");
-          player.play().catch(() => {});
+          if (!isCall) audioBar.classList.remove("hidden");
+          player.onended = () => {
+            if (isCallActive) listenNextCallTurn();
+          };
+          player.play().catch(() => {
+            if (isCallActive) listenNextCallTurn();
+          });
+        } else if (isCallActive) {
+          listenNextCallTurn();
         }
         loadConversations();
       } catch (e) {
         removeTypingIndicator();
-        appendMessage("assistant", "सर्वर से जुड़ने में समस्या आई (अगर सर्वर सो रहा था तो 20–30 सेकंड बाद 🔄 Regenerate दबाएं)।");
+        appendMessage("assistant", "सर्वर से जुड़ने में समस्या आई (कृपया 20 सेकंड बाद 🔄 Regenerate दबाएं)।");
+        if (isCallActive) listenNextCallTurn();
       } finally {
         btn.disabled = false;
         btn.innerText = "भेजें ➤";
       }
     }
 
+    // LIVE VOICE CALL MODE
+    function startLiveVoiceCall() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        return alert("आपका ब्राउज़र Live Speech Call सपोर्ट नहीं करता—कृपया Chrome या Edge इस्तेमाल करें।");
+      }
+      isCallActive = true;
+      document.getElementById("voice-call-modal").classList.remove("hidden");
+      speechRec = new SpeechRecognition();
+      speechRec.lang = document.getElementById("set-lang").value === "English" ? "en-IN" : "hi-IN";
+      speechRec.interimResults = false;
+
+      speechRec.onresult = (e) => {
+        const spoken = e.results[0][0].transcript;
+        document.getElementById("call-status-text").innerText = "🧠 Jugnu AI जवाब सोच रही है...";
+        document.getElementById("chat-input").value = spoken;
+        sendMessage(true);
+      };
+      speechRec.onerror = () => {
+        if (isCallActive) listenNextCallTurn();
+      };
+      listenNextCallTurn();
+    }
+
+    function listenNextCallTurn() {
+      if (!isCallActive || !speechRec) return;
+      document.getElementById("call-status-text").innerText = "🎙️ सुन रही हूँ... आप बोलिए";
+      try { speechRec.start(); } catch (e) {}
+    }
+
+    function interruptCallSpeech() {
+      stopAudio();
+      listenNextCallTurn();
+    }
+
+    function endLiveVoiceCall() {
+      isCallActive = false;
+      stopAudio();
+      try { speechRec?.stop(); } catch (e) {}
+      document.getElementById("voice-call-modal").classList.add("hidden");
+    }
+
+    // IMAGE STUDIO
     function openImageStudio() {
       document.getElementById("image-studio-modal").classList.remove("hidden");
     }
@@ -730,27 +812,31 @@
       }
     }
 
+    // MULTI-FILE UPLOAD
     async function uploadAttachment(input) {
       if (!input.files.length) return;
       const badge = document.getElementById("file-badge");
       const badgeText = document.getElementById("file-badge-text");
-      badgeText.innerText = "⏳ फाइल अपलोड हो रही है...";
+      badgeText.innerText = `⏳ ${input.files.length} फाइल अपलोड हो रही है...`;
       badge.classList.remove("hidden");
 
-      const formData = new FormData();
-      formData.append("file", input.files[0]);
-      const res = await fetch(`${API_URL}/api/upload-doc`, {method: "POST", body: formData});
-      const data = await res.json();
+      let combinedDocs = [];
+      let names = [];
 
-      if (data.type === "image") {
-        uploadedImageBase64 = data.image_base64;
-        uploadedFileContext = "";
-        badgeText.innerText = `🖼️ फोटो जुड़ी: ${data.filename} (अब इससे जुड़ा सवाल पूछें)`;
-      } else {
-        uploadedFileContext = data.text;
-        uploadedImageBase64 = null;
-        badgeText.innerText = `📄 फाइल जुड़ी: ${data.filename} (अब इससे जुड़ा सवाल पूछें)`;
+      for (const file of input.files) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch(`${API_URL}/api/upload-doc`, {method: "POST", body: formData});
+        const data = await res.json();
+        names.push(data.filename);
+        if (data.type === "image") {
+          uploadedImageBase64 = data.image_base64;
+        } else {
+          combinedDocs.push(`--- FILE: ${data.filename} ---\n${data.text}`);
+        }
       }
+      if (combinedDocs.length) uploadedFileContext = combinedDocs.join("\n\n");
+      badgeText.innerText = `📎 जुड़ी फाइलें (${names.length}): ${names.join(", ")}`;
     }
 
     function clearAttachment() {
@@ -795,12 +881,17 @@
       }
     }
 
+    // SMART MEMORY 2.0 & NOTES
     async function openNotesModal() {
       document.getElementById("notes-modal").classList.remove("hidden");
       const memRes = await fetch(`${API_URL}/api/memories/${currentUser.username}`);
       const mems = await memRes.json();
       document.getElementById("memory-list").innerHTML = mems.length
-        ? mems.map(m => `<div>• ${m.memory}</div>`).join("")
+        ? mems.map(m => `<div class="flex justify-between items-center gap-2 border-b border-gray-700/40 pb-1">
+            <span class="flex-1">• ${m.memory}</span>
+            <button onclick="editMemoryItem(${m.id}, '${m.memory.replace(/'/g, "\\'")}')" class="text-yellow-400">✏️</button>
+            <button onclick="deleteMemoryItem(${m.id})" class="text-red-400">🗑️</button>
+          </div>`).join("")
         : "कोई Memory नहीं है।";
 
       const noteRes = await fetch(`${API_URL}/api/notes/${currentUser.username}`);
@@ -808,6 +899,21 @@
       document.getElementById("notes-list").innerHTML = notes.map(n =>
         `<div class="p-2 card-bg rounded border"><b class="text-yellow-500">${n.title}</b><p class="opacity-80 mt-1">${n.content}</p></div>`
       ).join("");
+    }
+
+    async function editMemoryItem(id, oldVal) {
+      const updated = prompt("Memory को सुधारें:", oldVal);
+      if (!updated || !updated.trim()) return;
+      await fetch(`${API_URL}/api/memories/${currentUser.username}/${id}`, {
+        method: "PATCH", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({memory: updated.trim()})
+      });
+      openNotesModal();
+    }
+
+    async function deleteMemoryItem(id) {
+      await fetch(`${API_URL}/api/memories/${currentUser.username}/${id}`, {method: "DELETE"});
+      openNotesModal();
     }
 
     function closeNotesModal() {

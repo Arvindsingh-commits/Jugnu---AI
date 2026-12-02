@@ -4,6 +4,8 @@ import io
 import base64
 import hashlib
 import sqlite3
+import zipfile
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from typing import Optional
 
@@ -131,6 +133,7 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT,
             memory TEXT,
+            workspace TEXT DEFAULT 'General',
             created_at TEXT
         )
     """)
@@ -149,6 +152,7 @@ def init_db():
         "ALTER TABLE app_settings ADD COLUMN custom_prompt TEXT DEFAULT ''",
         "ALTER TABLE conversations ADD COLUMN workspace TEXT DEFAULT 'General'",
         "ALTER TABLE conversations ADD COLUMN pinned INTEGER DEFAULT 0",
+        "ALTER TABLE user_memories ADD COLUMN workspace TEXT DEFAULT 'General'",
     ]:
         try:
             cur.execute(sql)
@@ -200,6 +204,21 @@ def is_image_request(prompt: str) -> bool:
         "तस्वीर बनाओ", "फोटो बनाओ", "चित्र बनाओ", "इमेज बनाओ", "तस्वीर बना दो", "फोटो बना दो"
     ]
     return any(word in p for word in keywords)
+
+def extract_docx_text(content: bytes) -> str:
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            xml_data = z.read("word/document.xml")
+        tree = ET.fromstring(xml_data)
+        paragraphs = []
+        for elem in tree.iter():
+            if elem.tag.endswith("}p"):
+                texts = [t.text for t in elem.iter() if t.tag.endswith("}t") and t.text]
+                if texts:
+                    paragraphs.append("".join(texts))
+        return "\n".join(paragraphs)
+    except Exception:
+        return ""
 
 def generate_gemini_image(prompt: str, aspect_ratio: str = "1:1"):
     if not gemini_client:
@@ -266,7 +285,24 @@ def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "स�
     except Exception:
         return None
 
-def build_system_prompt(language: str, bot_mode: str, memories: list, custom_prompt: str = "", workspace: str = "General") -> str:
+def auto_extract_memory(username: str, prompt: str, workspace: str = "General"):
+    triggers = [
+        r"(मेरा नाम|मैं .* हूँ|मुझे .* पसंद|याद रखना|याद रखो|my name is|i am a|i prefer|remember that)",
+    ]
+    if any(re.search(pat, prompt, re.IGNORECASE) for pat in triggers):
+        clean_mem = re.sub(r"^(याद रखना|याद रखो|remember that|remember)\s*", "", prompt, flags=re.IGNORECASE).strip()
+        if 4 <= len(clean_mem) <= 300:
+            conn = get_db()
+            exists = conn.execute("SELECT id FROM user_memories WHERE username=? AND memory=?", (username, clean_mem)).fetchone()
+            if not exists:
+                conn.execute(
+                    "INSERT INTO user_memories (username, memory, workspace, created_at) VALUES (?, ?, ?, ?)",
+                    (username, clean_mem, workspace, datetime.now().isoformat())
+                )
+                conn.commit()
+            conn.close()
+
+def build_system_prompt(language: str, bot_mode: str, memories: list, custom_prompt: str = "", workspace: str = "General", is_voice_call: bool = False) -> str:
     modes = {
         "दोस्ताना": "तुम जुगनू AI हो। तुम बहुत friendly, सरल, सटीक और मददगार तरीके से बात करती हो।",
         "शिक्षक": "तुम जुगनू AI (Study Mode) हो। विद्यार्थी को आसान भाषा में step-by-step समझाओ और अंत में 2-3 अभ्यास प्रश्न (Quiz) भी पूछो।",
@@ -284,6 +320,7 @@ def build_system_prompt(language: str, bot_mode: str, memories: list, custom_pro
     else:
         lang_inst = "\nHindi + English (Hinglish) का natural mixture इस्तेमाल करो।\n"
 
+    call_inst = "\nLIVE VOICE CALL ACTIVE: यूज़र अभी फ़ोन कॉल की तरह बोलकर बात कर रहा है। जवाब छोटा, स्वाभाविक और बातचीत जैसा (2-4 वाक्यों में) रखें, बिना किसी बुलेट पॉइंट या कोड ब्लॉक के।\n" if is_voice_call else ""
     ws_inst = f"\nActive Project Workspace: {workspace}\n" if workspace and workspace != "General" else ""
     custom_inst = f"\nUser Custom Instruction: {custom_prompt}\n" if custom_prompt else ""
 
@@ -295,7 +332,7 @@ def build_system_prompt(language: str, bot_mode: str, memories: list, custom_pro
 IMPORTANT CREATOR INFORMATION:
 अगर user पूछे कि तुम्हें किसने बनाया या तुम्हारा creator कौन है, तो हमेशा बताना कि तुम्हें अरविंद सिंह ने बनाया है।
 """
-    return personality + lang_inst + ws_inst + custom_inst + creator_inst + mem_text
+    return personality + lang_inst + call_inst + ws_inst + custom_inst + creator_inst + mem_text
 
 # =========================================================
 # REQUEST MODELS
@@ -325,6 +362,9 @@ class SettingsRequest(BaseModel):
 class RenameConvRequest(BaseModel):
     title: str
 
+class MemoryUpdateRequest(BaseModel):
+    memory: str
+
 class ChatRequest(BaseModel):
     username: str
     conversation_id: Optional[int] = None
@@ -333,6 +373,7 @@ class ChatRequest(BaseModel):
     ai_provider: Optional[str] = "groq"
     web_search_enabled: bool = False
     voice_response: bool = True
+    is_voice_call: bool = False
     file_context: str = ""
     uploaded_image_base64: Optional[str] = None
     aspect_ratio: Optional[str] = "1:1"
@@ -357,7 +398,6 @@ def login(req: LoginRequest):
     if not auth or not verify_password(req.password, auth["password_hash"]):
         conn.close()
         raise HTTPException(status_code=401, detail="Username या Password गलत है।")
-    # Upgrade legacy SHA-256 hash to PBKDF2 transparently on login
     if "$" not in auth["password_hash"]:
         conn.execute("UPDATE auth_users SET password_hash=? WHERE username=?", (hash_password(req.password), req.username))
         conn.commit()
@@ -486,9 +526,25 @@ def get_messages(username: str, conversation_id: int):
 @app.get("/api/memories/{username}")
 def get_memories(username: str):
     conn = get_db()
-    rows = conn.execute("SELECT * FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 25", (username,)).fetchall()
+    rows = conn.execute("SELECT * FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 30", (username,)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+@app.patch("/api/memories/{username}/{memory_id}")
+def update_memory(username: str, memory_id: int, req: MemoryUpdateRequest):
+    conn = get_db()
+    conn.execute("UPDATE user_memories SET memory=? WHERE id=? AND username=?", (req.memory[:1000], memory_id, username))
+    conn.commit()
+    conn.close()
+    return {"success": True}
+
+@app.delete("/api/memories/{username}/{memory_id}")
+def delete_single_memory(username: str, memory_id: int):
+    conn = get_db()
+    conn.execute("DELETE FROM user_memories WHERE id=? AND username=?", (memory_id, username))
+    conn.commit()
+    conn.close()
+    return {"success": True}
 
 @app.delete("/api/memories/{username}")
 def clear_memories(username: str):
@@ -526,6 +582,8 @@ async def upload_doc(file: UploadFile = File(...)):
     if fname.endswith(".pdf"):
         reader = PdfReader(io.BytesIO(content))
         text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    elif fname.endswith(".docx"):
+        text = extract_docx_text(content)
     else:
         try:
             text = content.decode("utf-8")
@@ -574,6 +632,8 @@ def chat(req: ChatRequest):
     )
     conn.commit()
 
+    auto_extract_memory(req.username, req.prompt, ws)
+
     settings = conn.execute("SELECT * FROM app_settings WHERE username=?", (req.username,)).fetchone()
     language = settings["language"] if settings else "Hindi"
     bot_mode = settings["bot_mode"] if settings else "दोस्ताना"
@@ -592,19 +652,19 @@ def chat(req: ChatRequest):
             reply_text = "✨ मैंने आपके लिए HD तस्वीर तैयार कर दी है।"
         else:
             reply_text = f"Image बनाने में समस्या आई: {err}"
-    elif re.search(r"(याद रखना|याद रखो|remember that|remember)", req.prompt, re.IGNORECASE):
-        mem = re.sub(r"(याद रखना|याद रखो|remember that|remember)", "", req.prompt, flags=re.IGNORECASE).strip()
+    elif re.search(r"^(याद रखना|याद रखो|remember that|remember)\b", req.prompt.strip(), re.IGNORECASE):
+        mem = re.sub(r"^(याद रखना|याद रखो|remember that|remember)\b", "", req.prompt.strip(), flags=re.IGNORECASE).strip()
         if mem:
-            conn.execute("INSERT INTO user_memories (username, memory, created_at) VALUES (?, ?, ?)", (req.username, mem[:1000], datetime.now().isoformat()))
-            reply_text = "ठीक है 😊 मैंने इसे याद रखने के लिए save कर लिया।"
+            conn.execute("INSERT INTO user_memories (username, memory, workspace, created_at) VALUES (?, ?, ?, ?)", (req.username, mem[:1000], ws, datetime.now().isoformat()))
+            reply_text = "ठीक है 😊 मैंने इसे याद रखने के लिए Smart Memory में save कर लिया।"
     else:
         memories = conn.execute("SELECT memory FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 25", (req.username,)).fetchall()
-        sys_prompt = build_system_prompt(language, bot_mode, memories, custom_prompt, ws)
+        sys_prompt = build_system_prompt(language, bot_mode, memories, custom_prompt, ws, req.is_voice_call)
         extra = ""
         if req.web_search_enabled:
             extra += web_search(req.prompt)
         if req.file_context:
-            extra += "\n\nUploaded File Content:\n" + req.file_context[:35000]
+            extra += "\n\nAttached Documents Content:\n" + req.file_context[:35000]
 
         if req.uploaded_image_base64 and gemini_client:
             try:
@@ -654,7 +714,7 @@ def chat(req: ChatRequest):
     conn.commit()
     conn.close()
 
-    audio_b64 = make_tts_base64(reply_text, language, voice_speed) if req.voice_response else None
+    audio_b64 = make_tts_base64(reply_text, language, voice_speed) if (req.voice_response or req.is_voice_call) else None
 
     return {
         "conversation_id": conv_id,
