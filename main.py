@@ -7,7 +7,7 @@ import sqlite3
 from datetime import datetime
 from typing import Optional
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -23,6 +23,7 @@ except Exception:
 
 try:
     from google import genai
+    from google.genai import types
     GEMINI_AVAILABLE = True
 except Exception:
     GEMINI_AVAILABLE = False
@@ -31,9 +32,11 @@ load_dotenv()
 
 APP_NAME = "जुगनू AI"
 DB_FILE = "jugnu_data.db"
-DEFAULT_MODEL = "openai/gpt-oss-120b"
-FALLBACK_MODEL = "openai/gpt-oss-20b"
+DEFAULT_MODEL = "llama-3.3-70b-versatile"
+FALLBACK_MODEL = "llama-3.1-8b-instant"
+VISION_MODEL = "llama-3.2-90b-vision-preview"
 WHISPER_MODEL = "whisper-large-v3-turbo"
+GEMINI_TEXT_MODEL = "gemini-2.5-flash"
 GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image"
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
@@ -50,7 +53,7 @@ app.add_middleware(
 )
 
 # =========================================================
-# DATABASE SETUP (100% COMPATIBLE WITH OLD JUGNU)
+# DATABASE SETUP (100% COMPATIBLE WITH EXISTING DATA)
 # =========================================================
 
 def get_db():
@@ -127,9 +130,16 @@ def init_db():
             username TEXT PRIMARY KEY,
             language TEXT DEFAULT 'Hindi',
             bot_mode TEXT DEFAULT 'दोस्ताना',
-            voice_speed TEXT DEFAULT 'सामान्य'
+            voice_speed TEXT DEFAULT 'सामान्य',
+            custom_prompt TEXT DEFAULT ''
         )
     """)
+
+    # Safely add custom_prompt column to older DB if missing
+    try:
+        cur.execute("ALTER TABLE app_settings ADD COLUMN custom_prompt TEXT DEFAULT ''")
+    except Exception:
+        pass
 
     # Default Arvind VIP PRO Account
     username = "arvind"
@@ -154,6 +164,7 @@ init_db()
 # =========================================================
 
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
+gemini_client = genai.Client(api_key=GEMINI_API_KEY) if (GEMINI_AVAILABLE and GEMINI_API_KEY) else None
 
 def creator_answer():
     return (
@@ -167,26 +178,28 @@ def is_creator_question(prompt: str) -> bool:
     phrases = [
         "creator", "who created you", "who made you", "who built you", "maker", "owner",
         "creator कौन", "creator kaun", "maker कौन", "owner कौन", "किसने बनाया",
-        "निर्माता कौन", "मालिक कौन", "बनाने वाला कौन", "अरविंद सिंह"
+        "निर्माता कौन", "मालिक कौन", "बनाने वाला कौन"
     ]
     return any(phrase in p for phrase in phrases)
 
 def is_image_request(prompt: str) -> bool:
-    p = prompt.lower()
+    p = prompt.lower().strip()
+    if p.startswith("create an image:"):
+        return True
     keywords = [
-        "image", "photo", "picture", "draw", "generate image", "create image",
-        "तस्वीर", "फोटो", "चित्र", "इमेज", "तस्वीर बनाओ", "फोटो बनाओ", "इमेज बनाओ"
+        "generate image", "create image", "draw a", "draw an", "make an image",
+        "तस्वीर बनाओ", "फोटो बनाओ", "चित्र बनाओ", "इमेज बनाओ", "तस्वीर बना दो", "फोटो बना दो"
     ]
     return any(word in p for word in keywords)
 
 def generate_gemini_image(prompt: str):
-    if not GEMINI_AVAILABLE or not GEMINI_API_KEY:
-        return None, "Gemini API उपलब्ध नहीं है।"
+    if not gemini_client:
+        return None, "GEMINI_API_KEY सर्वर पर सेट नहीं है।"
+    clean_prompt = re.sub(r"^create an image:\s*", "", prompt, flags=re.IGNORECASE).strip()
     try:
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        response = client.interactions.create(
+        response = gemini_client.interactions.create(
             model=GEMINI_IMAGE_MODEL,
-            input=prompt,
+            input=clean_prompt,
             response_format={
                 "type": "image",
                 "mime_type": "image/jpeg",
@@ -215,7 +228,7 @@ def web_search(query: str, max_results: int = 5) -> str:
                 results.append(item)
         if not results:
             return ""
-        text = "\n\nWEB SEARCH RESULTS:\n"
+        text = "\n\nLIVE WEB SEARCH RESULTS:\n"
         for i, r in enumerate(results, 1):
             text += f"\n{i}. {r.get('title', '')}\n{r.get('body', '')}\n{r.get('href', '')}\n"
         return text
@@ -226,9 +239,15 @@ def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "स�
     if not text:
         return None
     try:
+        # Remove markdown symbols and code blocks so TTS speaks naturally
+        clean = re.sub(r"```[\s\S]*?```", " कोड स्क्रीन पर लिख दिया गया है। ", text)
+        clean = re.sub(r"[#*_`~>\[\]()]", " ", clean)
+        clean = re.sub(r"\s+", " ", clean).strip()[:900]
+        if not clean:
+            return None
         lang = "en" if language == "English" else "hi"
         slow = (voice_speed == "धीमी")
-        tts = gTTS(text=text, lang=lang, slow=slow)
+        tts = gTTS(text=clean, lang=lang, slow=slow)
         audio = io.BytesIO()
         tts.write_to_fp(audio)
         audio.seek(0)
@@ -236,32 +255,35 @@ def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "स�
     except Exception:
         return None
 
-def build_system_prompt(language: str, bot_mode: str, memories: list) -> str:
+def build_system_prompt(language: str, bot_mode: str, memories: list, custom_prompt: str = "") -> str:
     modes = {
-        "दोस्ताना": "तुम जुगनू AI हो। तुम बहुत friendly, सरल और मददगार तरीके से बात करती हो।",
+        "दोस्ताना": "तुम जुगनू AI हो। तुम बहुत friendly, सरल, सटीक और मददगार तरीके से बात करती हो।",
         "शिक्षक": "तुम जुगनू AI हो। तुम एक अच्छे शिक्षक की तरह सरल भाषा में उदाहरण और step-by-step तरीके से समझाती हो।",
         "कहानीकार": "तुम जुगनू AI हो। तुम कहानीकार की तरह रोचक, भावनात्मक और कल्पनाशील अंदाज में जवाब देती हो।",
-        "मारवाड़ी / राजस्थानी": "तुम जुगनू AI हो। मारवाड़ी/राजस्थानी अंदाज में सरल और अपनापन भरी भाषा में बात करती हो।"
+        "मारवाड़ी / राजस्थानी": "तुम जुगनू AI हो। मारवाड़ी/राजस्थानी अंदाज में सरल और अपनापन भरी भाषा में बात करती हो।",
+        "Pro Coder": "तुम जुगनू AI (Pro Coder) हो। हमेशा साफ, error-free, modern code और उसका संक्षिप्त explanation दो।"
     }
     personality = modes.get(bot_mode, modes["दोस्ताना"])
 
     if language == "Hindi":
-        lang_inst = "\nहमेशा मुख्य रूप से हिंदी में जवाब दो।\n"
+        lang_inst = "\nहमेशा मुख्य रूप से स्वाभाविक हिंदी में जवाब दो।\n"
     elif language == "English":
-        lang_inst = "\nहमेशा मुख्य रूप से English में जवाब दो।\n"
+        lang_inst = "\nAlways reply primarily in clear, natural English.\n"
     else:
-        lang_inst = "\nHindi + English दोनों का natural mixture इस्तेमाल करो।\n"
+        lang_inst = "\nHindi + English (Hinglish) का natural mixture इस्तेमाल करो।\n"
+
+    custom_inst = f"\nUser Custom Instruction: {custom_prompt}\n" if custom_prompt else ""
 
     mem_text = ""
     if memories:
-        mem_text = "\nUser Memories:\n" + "\n".join(f"- {m['memory']}" for m in memories)
+        mem_text = "\nUser Saved Memories:\n" + "\n".join(f"- {m['memory']}" for m in memories)
 
     creator_inst = """
 IMPORTANT CREATOR INFORMATION:
 अगर user पूछे कि तुम्हें किसने बनाया या तुम्हारा creator कौन है, तो हमेशा बताना कि तुम्हें अरविंद सिंह ने बनाया है।
 अरविंद सिंह जुगनू AI के निर्माता हैं। उनके पिता का नाम Mr Rewant Singh है। उनका गाँव Doojasar है और वे वर्तमान में Shri Mohangarh में हैं।
 """
-    return personality + lang_inst + creator_inst + mem_text
+    return personality + lang_inst + custom_inst + creator_inst + mem_text
 
 # =========================================================
 # REQUEST MODELS
@@ -286,14 +308,17 @@ class SettingsRequest(BaseModel):
     language: str
     bot_mode: str
     voice_speed: str
+    custom_prompt: Optional[str] = ""
 
 class ChatRequest(BaseModel):
     username: str
     conversation_id: Optional[int] = None
     prompt: str
+    ai_provider: Optional[str] = "groq"
     web_search_enabled: bool = False
     voice_response: bool = True
     file_context: str = ""
+    uploaded_image_base64: Optional[str] = None
 
 class NoteRequest(BaseModel):
     username: str
@@ -383,8 +408,8 @@ def get_settings(username: str):
 def update_settings(req: SettingsRequest):
     conn = get_db()
     conn.execute(
-        "INSERT OR REPLACE INTO app_settings (username, language, bot_mode, voice_speed) VALUES (?, ?, ?, ?)",
-        (req.username, req.language, req.bot_mode, req.voice_speed)
+        "INSERT OR REPLACE INTO app_settings (username, language, bot_mode, voice_speed, custom_prompt) VALUES (?, ?, ?, ?, ?)",
+        (req.username, req.language, req.bot_mode, req.voice_speed, req.custom_prompt or "")
     )
     conn.commit()
     conn.close()
@@ -462,7 +487,11 @@ def add_note(req: NoteRequest):
 @app.post("/api/upload-doc")
 async def upload_doc(file: UploadFile = File(...)):
     content = await file.read()
-    if file.filename.lower().endswith(".pdf"):
+    fname = file.filename.lower()
+    if fname.endswith((".png", ".jpg", ".jpeg", ".webp")):
+        img_b64 = base64.b64encode(content).decode("utf-8")
+        return {"type": "image", "filename": file.filename, "image_base64": img_b64}
+    if fname.endswith(".pdf"):
         reader = PdfReader(io.BytesIO(content))
         text = "\n".join(page.extract_text() or "" for page in reader.pages)
     else:
@@ -470,14 +499,14 @@ async def upload_doc(file: UploadFile = File(...)):
             text = content.decode("utf-8")
         except Exception:
             text = content.decode("latin-1", errors="ignore")
-    return {"filename": file.filename, "text": text[:30000]}
+    return {"type": "doc", "filename": file.filename, "text": text[:30000]}
 
 @app.post("/api/transcribe")
 async def transcribe_voice(file: UploadFile = File(...)):
     if not groq_client:
         raise HTTPException(status_code=500, detail="GROQ_API_KEY नहीं मिली।")
     audio_bytes = await file.read()
-    temp_name = f"temp_{datetime.now().timestamp()}.wav"
+    temp_name = f"temp_{datetime.now().timestamp()}.webm"
     with open(temp_name, "wb") as f:
         f.write(audio_bytes)
     try:
@@ -497,9 +526,16 @@ def chat(req: ChatRequest):
         cur.execute("INSERT INTO conversations (username, title, created_at) VALUES (?, ?, ?)", (req.username, req.prompt[:50], datetime.now().isoformat()))
         conv_id = cur.lastrowid
 
+    # Fetch last 10 messages for conversation context BEFORE saving current user message
+    past_rows = conn.execute(
+        "SELECT role, content FROM messages WHERE username=? AND conversation_id=? ORDER BY id DESC LIMIT 10",
+        (req.username, conv_id)
+    ).fetchall()
+    history_msgs = [{"role": r["role"], "content": r["content"]} for r in reversed(past_rows)]
+
     conn.execute(
-        "INSERT INTO messages (username, conversation_id, role, content, created_at) VALUES (?, ?, ?, ?, ?)",
-        (req.username, conv_id, "user", req.prompt, datetime.now().isoformat())
+        "INSERT INTO messages (username, conversation_id, role, content, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (req.username, conv_id, "user", req.prompt, req.uploaded_image_base64, datetime.now().isoformat())
     )
     conn.commit()
 
@@ -507,17 +543,18 @@ def chat(req: ChatRequest):
     language = settings["language"] if settings else "Hindi"
     bot_mode = settings["bot_mode"] if settings else "दोस्ताना"
     voice_speed = settings["voice_speed"] if settings else "सामान्य"
+    custom_prompt = settings["custom_prompt"] if (settings and "custom_prompt" in settings.keys()) else ""
 
     reply_text = ""
     image_b64 = None
 
     if is_creator_question(req.prompt):
         reply_text = creator_answer()
-    elif is_image_request(req.prompt):
+    elif is_image_request(req.prompt) and not req.uploaded_image_base64:
         img_bytes, err = generate_gemini_image(req.prompt)
         if img_bytes:
             image_b64 = base64.b64encode(img_bytes).decode("utf-8")
-            reply_text = "✨ मैंने आपके लिए image तैयार कर दी है।"
+            reply_text = "✨ मैंने आपके लिए HD तस्वीर तैयार कर दी है।"
         else:
             reply_text = f"Image बनाने में समस्या आई: {err}"
     elif re.search(r"(याद रखना|याद रखो|remember that|remember)", req.prompt, re.IGNORECASE):
@@ -526,21 +563,59 @@ def chat(req: ChatRequest):
             conn.execute("INSERT INTO user_memories (username, memory, created_at) VALUES (?, ?, ?)", (req.username, mem[:1000], datetime.now().isoformat()))
             reply_text = "ठीक है 😊 मैंने इसे याद रखने के लिए save कर लिया।"
     else:
-        if not groq_client:
-            reply_text = "GROQ_API_KEY उपलब्ध नहीं है।"
-        else:
-            memories = conn.execute("SELECT memory FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 20", (req.username,)).fetchall()
-            sys_prompt = build_system_prompt(language, bot_mode, memories)
-            extra = ""
-            if req.web_search_enabled:
-                extra += web_search(req.prompt)
-            if req.file_context:
-                extra += "\n\nUploaded File Content:\n" + req.file_context[:30000]
+        memories = conn.execute("SELECT memory FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 20", (req.username,)).fetchall()
+        sys_prompt = build_system_prompt(language, bot_mode, memories, custom_prompt)
+        extra = ""
+        if req.web_search_enabled:
+            extra += web_search(req.prompt)
+        if req.file_context:
+            extra += "\n\nUploaded File Content:\n" + req.file_context[:30000]
 
-            msgs = [
-                {"role": "system", "content": sys_prompt},
-                {"role": "user", "content": req.prompt + extra}
-            ]
+        # 1. Handle Uploaded Image Vision Query
+        if req.uploaded_image_base64:
+            if gemini_client:
+                try:
+                    img_bytes = base64.b64decode(req.uploaded_image_base64)
+                    resp = gemini_client.models.generate_content(
+                        model=GEMINI_TEXT_MODEL,
+                        contents=[
+                            sys_prompt + "\n" + req.prompt,
+                            types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg")
+                        ]
+                    )
+                    reply_text = resp.text
+                except Exception as e:
+                    reply_text = f"फोटो पढ़ने में समस्या आई: {e}"
+            elif groq_client:
+                try:
+                    res = groq_client.chat.completions.create(
+                        model=VISION_MODEL,
+                        messages=[{
+                            "role": "user",
+                            "content": [
+                                {"type": "text", "text": sys_prompt + "\n" + req.prompt},
+                                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{req.uploaded_image_base64}"}}
+                            ]
+                        }]
+                    )
+                    reply_text = res.choices[0].message.content
+                except Exception as e:
+                    reply_text = f"Vision AI error: {e}"
+            else:
+                reply_text = "फोटो पढ़ने के लिए API Key उपलब्ध नहीं है।"
+
+        # 2. Gemini Text Engine selected by user
+        elif req.ai_provider == "gemini" and gemini_client:
+            try:
+                convo_text = sys_prompt + "\n\n" + "\n".join(f"{m['role']}: {m['content']}" for m in history_msgs) + f"\nuser: {req.prompt + extra}"
+                resp = gemini_client.models.generate_content(model=GEMINI_TEXT_MODEL, contents=convo_text)
+                reply_text = resp.text
+            except Exception as e:
+                reply_text = f"Gemini error: {e}"
+
+        # 3. Groq Fast Engine (Default)
+        elif groq_client:
+            msgs = [{"role": "system", "content": sys_prompt}] + history_msgs + [{"role": "user", "content": req.prompt + extra}]
             try:
                 res = groq_client.chat.completions.create(model=DEFAULT_MODEL, messages=msgs, temperature=0.7)
                 reply_text = res.choices[0].message.content
@@ -550,6 +625,8 @@ def chat(req: ChatRequest):
                     reply_text = res.choices[0].message.content
                 except Exception as e2:
                     reply_text = f"AI response में समस्या आई: {e2}"
+        else:
+            reply_text = "GROQ_API_KEY उपलब्ध नहीं है।"
 
     conn.execute(
         "INSERT INTO messages (username, conversation_id, role, content, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
