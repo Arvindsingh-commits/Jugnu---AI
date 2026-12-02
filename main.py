@@ -32,9 +32,8 @@ load_dotenv()
 
 APP_NAME = "जुगनू AI"
 DB_FILE = "jugnu_data.db"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
-FALLBACK_MODEL = "llama-3.1-8b-instant"
-VISION_MODEL = "llama-3.2-90b-vision-preview"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
+FALLBACK_MODEL = "openai/gpt-oss-20b"
 WHISPER_MODEL = "whisper-large-v3-turbo"
 GEMINI_TEXT_MODEL = "gemini-2.5-flash"
 GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image"
@@ -53,7 +52,7 @@ app.add_middleware(
 )
 
 # =========================================================
-# DATABASE SETUP (100% COMPATIBLE WITH EXISTING DATA)
+# DATABASE SETUP
 # =========================================================
 
 def get_db():
@@ -176,7 +175,7 @@ def is_creator_question(prompt: str) -> bool:
     phrases = [
         "creator", "who created you", "who made you", "who built you", "maker", "owner",
         "creator कौन", "creator kaun", "maker कौन", "owner कौन", "किसने बनाया",
-        "निर्माता कौन", "मालिक कौन", "बनाने वाला कौन"
+        "निर्माता कौन", "मालिक कौन", "बनाने वाला कौन", "kisne banaya", "banaya hai"
     ]
     return any(phrase in p for phrase in phrases)
 
@@ -237,10 +236,8 @@ def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "स�
     if not text:
         return None
     try:
-        # 1. Remove code blocks & URLs
         clean = re.sub(r"```[\s\S]*?```", " कोड स्क्रीन पर लिख दिया गया है। ", text)
         clean = re.sub(r"https?://\S+", "", clean)
-        # 2. Strip all markdown symbols (*, #, _, ~, `, >, -, •) and emojis so gTTS never says 'tarankan'
         clean = re.sub(r"[#*_`~>•\-=\[\](){}|\\/<>]", " ", clean)
         clean = re.sub(r"[^\w\s.,?!।\u0900-\u097F]", " ", clean)
         clean = re.sub(r"\s+", " ", clean).strip()[:900]
@@ -571,37 +568,19 @@ def chat(req: ChatRequest):
         if req.file_context:
             extra += "\n\nUploaded File Content:\n" + req.file_context[:30000]
 
-        if req.uploaded_image_base64:
-            if gemini_client:
-                try:
-                    img_bytes = base64.b64decode(req.uploaded_image_base64)
-                    resp = gemini_client.models.generate_content(
-                        model=GEMINI_TEXT_MODEL,
-                        contents=[
-                            sys_prompt + "\n" + req.prompt,
-                            types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg")
-                        ]
-                    )
-                    reply_text = resp.text
-                except Exception as e:
-                    reply_text = f"फोटो पढ़ने में समस्या आई: {e}"
-            elif groq_client:
-                try:
-                    res = groq_client.chat.completions.create(
-                        model=VISION_MODEL,
-                        messages=[{
-                            "role": "user",
-                            "content": [
-                                {"type": "text", "text": sys_prompt + "\n" + req.prompt},
-                                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{req.uploaded_image_base64}"}}
-                            ]
-                        }]
-                    )
-                    reply_text = res.choices[0].message.content
-                except Exception as e:
-                    reply_text = f"Vision AI error: {e}"
-            else:
-                reply_text = "फोटो पढ़ने के लिए API Key उपलब्ध नहीं है।"
+        if req.uploaded_image_base64 and gemini_client:
+            try:
+                img_bytes = base64.b64decode(req.uploaded_image_base64)
+                resp = gemini_client.models.generate_content(
+                    model=GEMINI_TEXT_MODEL,
+                    contents=[
+                        sys_prompt + "\n" + req.prompt,
+                        types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg")
+                    ]
+                )
+                reply_text = resp.text
+            except Exception as e:
+                reply_text = f"फोटो पढ़ने में समस्या आई: {e}"
 
         elif req.ai_provider == "gemini" and gemini_client:
             try:
