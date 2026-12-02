@@ -135,13 +135,11 @@ def init_db():
         )
     """)
 
-    # Safely add custom_prompt column to older DB if missing
     try:
         cur.execute("ALTER TABLE app_settings ADD COLUMN custom_prompt TEXT DEFAULT ''")
     except Exception:
         pass
 
-    # Default Arvind VIP PRO Account
     username = "arvind"
     if cur.execute("SELECT username FROM users WHERE username=?", (username,)).fetchone() is None:
         cur.execute(
@@ -239,9 +237,12 @@ def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "स�
     if not text:
         return None
     try:
-        # Remove markdown symbols and code blocks so TTS speaks naturally
+        # 1. Remove code blocks & URLs
         clean = re.sub(r"```[\s\S]*?```", " कोड स्क्रीन पर लिख दिया गया है। ", text)
-        clean = re.sub(r"[#*_`~>\[\]()]", " ", clean)
+        clean = re.sub(r"https?://\S+", "", clean)
+        # 2. Strip all markdown symbols (*, #, _, ~, `, >, -, •) and emojis so gTTS never says 'tarankan'
+        clean = re.sub(r"[#*_`~>•\-=\[\](){}|\\/<>]", " ", clean)
+        clean = re.sub(r"[^\w\s.,?!।\u0900-\u097F]", " ", clean)
         clean = re.sub(r"\s+", " ", clean).strip()[:900]
         if not clean:
             return None
@@ -526,7 +527,6 @@ def chat(req: ChatRequest):
         cur.execute("INSERT INTO conversations (username, title, created_at) VALUES (?, ?, ?)", (req.username, req.prompt[:50], datetime.now().isoformat()))
         conv_id = cur.lastrowid
 
-    # Fetch last 10 messages for conversation context BEFORE saving current user message
     past_rows = conn.execute(
         "SELECT role, content FROM messages WHERE username=? AND conversation_id=? ORDER BY id DESC LIMIT 10",
         (req.username, conv_id)
@@ -571,7 +571,6 @@ def chat(req: ChatRequest):
         if req.file_context:
             extra += "\n\nUploaded File Content:\n" + req.file_context[:30000]
 
-        # 1. Handle Uploaded Image Vision Query
         if req.uploaded_image_base64:
             if gemini_client:
                 try:
@@ -604,7 +603,6 @@ def chat(req: ChatRequest):
             else:
                 reply_text = "फोटो पढ़ने के लिए API Key उपलब्ध नहीं है।"
 
-        # 2. Gemini Text Engine selected by user
         elif req.ai_provider == "gemini" and gemini_client:
             try:
                 convo_text = sys_prompt + "\n\n" + "\n".join(f"{m['role']}: {m['content']}" for m in history_msgs) + f"\nuser: {req.prompt + extra}"
@@ -613,7 +611,6 @@ def chat(req: ChatRequest):
             except Exception as e:
                 reply_text = f"Gemini error: {e}"
 
-        # 3. Groq Fast Engine (Default)
         elif groq_client:
             msgs = [{"role": "system", "content": sys_prompt}] + history_msgs + [{"role": "user", "content": req.prompt + extra}]
             try:
