@@ -1,0 +1,3 @@
+﻿User-agent: *
+Allow: /
+Sitemap: https://jugnu-ai.vercel.app/sitemap.xml
