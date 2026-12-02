@@ -52,7 +52,7 @@ app.add_middleware(
 )
 
 # =========================================================
-# DATABASE SETUP
+# DATABASE & SECURITY SETUP
 # =========================================================
 
 def get_db():
@@ -60,8 +60,17 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
-def hash_password(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+def hash_password(password: str, salt: Optional[str] = None) -> str:
+    if not salt:
+        salt = os.urandom(16).hex()
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100000)
+    return f"{salt}${dk.hex()}"
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    if "$" in stored_hash:
+        salt, _ = stored_hash.split("$", 1)
+        return hash_password(password, salt) == stored_hash
+    return hashlib.sha256(password.encode("utf-8")).hexdigest() == stored_hash
 
 def init_db():
     conn = get_db()
@@ -89,6 +98,8 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT,
             title TEXT,
+            workspace TEXT DEFAULT 'General',
+            pinned INTEGER DEFAULT 0,
             created_at TEXT
         )
     """)
@@ -134,10 +145,15 @@ def init_db():
         )
     """)
 
-    try:
-        cur.execute("ALTER TABLE app_settings ADD COLUMN custom_prompt TEXT DEFAULT ''")
-    except Exception:
-        pass
+    for sql in [
+        "ALTER TABLE app_settings ADD COLUMN custom_prompt TEXT DEFAULT ''",
+        "ALTER TABLE conversations ADD COLUMN workspace TEXT DEFAULT 'General'",
+        "ALTER TABLE conversations ADD COLUMN pinned INTEGER DEFAULT 0",
+    ]:
+        try:
+            cur.execute(sql)
+        except Exception:
+            pass
 
     username = "arvind"
     if cur.execute("SELECT username FROM users WHERE username=?", (username,)).fetchone() is None:
@@ -164,11 +180,7 @@ groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 gemini_client = genai.Client(api_key=GEMINI_API_KEY) if (GEMINI_AVAILABLE and GEMINI_API_KEY) else None
 
 def creator_answer():
-    return (
-        "मुझे अरविंद सिंह ने बनाया है। मेरे निर्माता अरविंद सिंह हैं। "
-        "मेरे निर्माता के पिता का नाम Mr Rewant Singh है। "
-        "उनका गाँव Doojasar है और वे वर्तमान में Shri Mohangarh में हैं।"
-    )
+    return "मुझे अरविंद सिंह ने बनाया है। मैं उनका बनाया हुआ स्मार्ट AI साथी — जुगनू AI हूँ।"
 
 def is_creator_question(prompt: str) -> bool:
     p = prompt.lower().strip()
@@ -189,10 +201,11 @@ def is_image_request(prompt: str) -> bool:
     ]
     return any(word in p for word in keywords)
 
-def generate_gemini_image(prompt: str):
+def generate_gemini_image(prompt: str, aspect_ratio: str = "1:1"):
     if not gemini_client:
         return None, "GEMINI_API_KEY सर्वर पर सेट नहीं है।"
     clean_prompt = re.sub(r"^create an image:\s*", "", prompt, flags=re.IGNORECASE).strip()
+    valid_ratio = aspect_ratio if aspect_ratio in ("1:1", "16:9", "9:16", "4:3") else "1:1"
     try:
         response = gemini_client.interactions.create(
             model=GEMINI_IMAGE_MODEL,
@@ -200,7 +213,7 @@ def generate_gemini_image(prompt: str):
             response_format={
                 "type": "image",
                 "mime_type": "image/jpeg",
-                "aspect_ratio": "1:1",
+                "aspect_ratio": valid_ratio,
                 "image_size": "1K"
             }
         )
@@ -215,7 +228,7 @@ def generate_gemini_image(prompt: str):
     except Exception as e:
         return None, str(e)
 
-def web_search(query: str, max_results: int = 5) -> str:
+def web_search(query: str, max_results: int = 6) -> str:
     if not DDGS_AVAILABLE:
         return ""
     try:
@@ -225,9 +238,9 @@ def web_search(query: str, max_results: int = 5) -> str:
                 results.append(item)
         if not results:
             return ""
-        text = "\n\nLIVE WEB SEARCH RESULTS:\n"
+        text = "\n\nLIVE WEB SEARCH RESULTS (Include source links in your answer):\n"
         for i, r in enumerate(results, 1):
-            text += f"\n{i}. {r.get('title', '')}\n{r.get('body', '')}\n{r.get('href', '')}\n"
+            text += f"\n{i}. {r.get('title', '')}\n{r.get('body', '')}\nSource: {r.get('href', '')}\n"
         return text
     except Exception:
         return ""
@@ -253,13 +266,14 @@ def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "स�
     except Exception:
         return None
 
-def build_system_prompt(language: str, bot_mode: str, memories: list, custom_prompt: str = "") -> str:
+def build_system_prompt(language: str, bot_mode: str, memories: list, custom_prompt: str = "", workspace: str = "General") -> str:
     modes = {
         "दोस्ताना": "तुम जुगनू AI हो। तुम बहुत friendly, सरल, सटीक और मददगार तरीके से बात करती हो।",
-        "शिक्षक": "तुम जुगनू AI हो। तुम एक अच्छे शिक्षक की तरह सरल भाषा में उदाहरण और step-by-step तरीके से समझाती हो।",
+        "शिक्षक": "तुम जुगनू AI (Study Mode) हो। विद्यार्थी को आसान भाषा में step-by-step समझाओ और अंत में 2-3 अभ्यास प्रश्न (Quiz) भी पूछो।",
         "कहानीकार": "तुम जुगनू AI हो। तुम कहानीकार की तरह रोचक, भावनात्मक और कल्पनाशील अंदाज में जवाब देती हो।",
         "मारवाड़ी / राजस्थानी": "तुम जुगनू AI हो। मारवाड़ी/राजस्थानी अंदाज में सरल और अपनापन भरी भाषा में बात करती हो।",
-        "Pro Coder": "तुम जुगनू AI (Pro Coder) हो। हमेशा साफ, error-free, modern code और उसका संक्षिप्त explanation दो।"
+        "Pro Coder": "तुम जुगनू AI (Coding & Debug Mode) हो। हमेशा साफ, error-free, modern code, bug explanation और file structure दो।",
+        "AI Agent": "तुम जुगनू AI (Multi-Step Research & Planning Agent) हो। किसी भी लक्ष्य को चरणबद्ध योजना (Step 1, Step 2, Step 3), विश्लेषण और तैयार रिपोर्ट के रूप में पूरा करो।"
     }
     personality = modes.get(bot_mode, modes["दोस्ताना"])
 
@@ -270,6 +284,7 @@ def build_system_prompt(language: str, bot_mode: str, memories: list, custom_pro
     else:
         lang_inst = "\nHindi + English (Hinglish) का natural mixture इस्तेमाल करो।\n"
 
+    ws_inst = f"\nActive Project Workspace: {workspace}\n" if workspace and workspace != "General" else ""
     custom_inst = f"\nUser Custom Instruction: {custom_prompt}\n" if custom_prompt else ""
 
     mem_text = ""
@@ -279,9 +294,8 @@ def build_system_prompt(language: str, bot_mode: str, memories: list, custom_pro
     creator_inst = """
 IMPORTANT CREATOR INFORMATION:
 अगर user पूछे कि तुम्हें किसने बनाया या तुम्हारा creator कौन है, तो हमेशा बताना कि तुम्हें अरविंद सिंह ने बनाया है।
-अरविंद सिंह जुगनू AI के निर्माता हैं। उनके पिता का नाम Mr Rewant Singh है। उनका गाँव Doojasar है और वे वर्तमान में Shri Mohangarh में हैं।
 """
-    return personality + lang_inst + custom_inst + creator_inst + mem_text
+    return personality + lang_inst + ws_inst + custom_inst + creator_inst + mem_text
 
 # =========================================================
 # REQUEST MODELS
@@ -308,15 +322,20 @@ class SettingsRequest(BaseModel):
     voice_speed: str
     custom_prompt: Optional[str] = ""
 
+class RenameConvRequest(BaseModel):
+    title: str
+
 class ChatRequest(BaseModel):
     username: str
     conversation_id: Optional[int] = None
+    workspace: Optional[str] = "General"
     prompt: str
     ai_provider: Optional[str] = "groq"
     web_search_enabled: bool = False
     voice_response: bool = True
     file_context: str = ""
     uploaded_image_base64: Optional[str] = None
+    aspect_ratio: Optional[str] = "1:1"
 
 class NoteRequest(BaseModel):
     username: str
@@ -335,15 +354,21 @@ def home():
 def login(req: LoginRequest):
     conn = get_db()
     auth = conn.execute("SELECT password_hash FROM auth_users WHERE username=?", (req.username,)).fetchone()
-    if not auth or auth["password_hash"] != hash_password(req.password):
+    if not auth or not verify_password(req.password, auth["password_hash"]):
         conn.close()
         raise HTTPException(status_code=401, detail="Username या Password गलत है।")
+    # Upgrade legacy SHA-256 hash to PBKDF2 transparently on login
+    if "$" not in auth["password_hash"]:
+        conn.execute("UPDATE auth_users SET password_hash=? WHERE username=?", (hash_password(req.password), req.username))
+        conn.commit()
     user = dict(conn.execute("SELECT * FROM users WHERE username=?", (req.username,)).fetchone())
     conn.close()
     return {"success": True, "user": user}
 
 @app.post("/api/signup")
 def signup(req: SignupRequest):
+    if len(req.password) < 4:
+        raise HTTPException(status_code=400, detail="Password कम से कम 4 अक्षरों का रखें।")
     conn = get_db()
     try:
         conn.execute(
@@ -382,7 +407,7 @@ def guest_login():
 def change_password(req: PasswordChangeRequest):
     conn = get_db()
     auth = conn.execute("SELECT password_hash FROM auth_users WHERE username=?", (req.username,)).fetchone()
-    if not auth or auth["password_hash"] != hash_password(req.old_password):
+    if not auth or not verify_password(req.old_password, auth["password_hash"]):
         conn.close()
         raise HTTPException(status_code=400, detail="पुराना Password गलत है।")
     conn.execute("UPDATE auth_users SET password_hash=? WHERE username=?", (hash_password(req.new_password), req.username))
@@ -416,19 +441,28 @@ def update_settings(req: SettingsRequest):
 @app.get("/api/conversations/{username}")
 def get_conversations(username: str):
     conn = get_db()
-    rows = conn.execute("SELECT * FROM conversations WHERE username=? ORDER BY id DESC", (username,)).fetchall()
+    rows = conn.execute("SELECT * FROM conversations WHERE username=? ORDER BY pinned DESC, id DESC", (username,)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
 
-@app.post("/api/conversations/{username}")
-def new_conversation(username: str, title: str = "नई चैट"):
+@app.patch("/api/conversations/{username}/{conversation_id}/rename")
+def rename_conversation(username: str, conversation_id: int, req: RenameConvRequest):
     conn = get_db()
-    cur = conn.cursor()
-    cur.execute("INSERT INTO conversations (username, title, created_at) VALUES (?, ?, ?)", (username, title, datetime.now().isoformat()))
-    conv_id = cur.lastrowid
+    conn.execute("UPDATE conversations SET title=? WHERE id=? AND username=?", (req.title[:60], conversation_id, username))
     conn.commit()
     conn.close()
-    return {"id": conv_id, "title": title}
+    return {"success": True}
+
+@app.patch("/api/conversations/{username}/{conversation_id}/pin")
+def pin_conversation(username: str, conversation_id: int):
+    conn = get_db()
+    row = conn.execute("SELECT pinned FROM conversations WHERE id=? AND username=?", (conversation_id, username)).fetchone()
+    if row:
+        new_pin = 0 if row["pinned"] else 1
+        conn.execute("UPDATE conversations SET pinned=? WHERE id=? AND username=?", (new_pin, conversation_id, username))
+        conn.commit()
+    conn.close()
+    return {"success": True}
 
 @app.delete("/api/conversations/{username}/{conversation_id}")
 def delete_conversation(username: str, conversation_id: int):
@@ -452,7 +486,7 @@ def get_messages(username: str, conversation_id: int):
 @app.get("/api/memories/{username}")
 def get_memories(username: str):
     conn = get_db()
-    rows = conn.execute("SELECT * FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 20", (username,)).fetchall()
+    rows = conn.execute("SELECT * FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 25", (username,)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
 
@@ -497,7 +531,7 @@ async def upload_doc(file: UploadFile = File(...)):
             text = content.decode("utf-8")
         except Exception:
             text = content.decode("latin-1", errors="ignore")
-    return {"type": "doc", "filename": file.filename, "text": text[:30000]}
+    return {"type": "doc", "filename": file.filename, "text": text[:35000]}
 
 @app.post("/api/transcribe")
 async def transcribe_voice(file: UploadFile = File(...)):
@@ -519,13 +553,17 @@ async def transcribe_voice(file: UploadFile = File(...)):
 def chat(req: ChatRequest):
     conn = get_db()
     conv_id = req.conversation_id
+    ws = req.workspace or "General"
     if not conv_id:
         cur = conn.cursor()
-        cur.execute("INSERT INTO conversations (username, title, created_at) VALUES (?, ?, ?)", (req.username, req.prompt[:50], datetime.now().isoformat()))
+        cur.execute(
+            "INSERT INTO conversations (username, title, workspace, pinned, created_at) VALUES (?, ?, ?, 0, ?)",
+            (req.username, req.prompt[:50], ws, datetime.now().isoformat())
+        )
         conv_id = cur.lastrowid
 
     past_rows = conn.execute(
-        "SELECT role, content FROM messages WHERE username=? AND conversation_id=? ORDER BY id DESC LIMIT 10",
+        "SELECT role, content FROM messages WHERE username=? AND conversation_id=? ORDER BY id DESC LIMIT 12",
         (req.username, conv_id)
     ).fetchall()
     history_msgs = [{"role": r["role"], "content": r["content"]} for r in reversed(past_rows)]
@@ -548,7 +586,7 @@ def chat(req: ChatRequest):
     if is_creator_question(req.prompt):
         reply_text = creator_answer()
     elif is_image_request(req.prompt) and not req.uploaded_image_base64:
-        img_bytes, err = generate_gemini_image(req.prompt)
+        img_bytes, err = generate_gemini_image(req.prompt, req.aspect_ratio or "1:1")
         if img_bytes:
             image_b64 = base64.b64encode(img_bytes).decode("utf-8")
             reply_text = "✨ मैंने आपके लिए HD तस्वीर तैयार कर दी है।"
@@ -560,13 +598,13 @@ def chat(req: ChatRequest):
             conn.execute("INSERT INTO user_memories (username, memory, created_at) VALUES (?, ?, ?)", (req.username, mem[:1000], datetime.now().isoformat()))
             reply_text = "ठीक है 😊 मैंने इसे याद रखने के लिए save कर लिया।"
     else:
-        memories = conn.execute("SELECT memory FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 20", (req.username,)).fetchall()
-        sys_prompt = build_system_prompt(language, bot_mode, memories, custom_prompt)
+        memories = conn.execute("SELECT memory FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 25", (req.username,)).fetchall()
+        sys_prompt = build_system_prompt(language, bot_mode, memories, custom_prompt, ws)
         extra = ""
         if req.web_search_enabled:
             extra += web_search(req.prompt)
         if req.file_context:
-            extra += "\n\nUploaded File Content:\n" + req.file_context[:30000]
+            extra += "\n\nUploaded File Content:\n" + req.file_context[:35000]
 
         if req.uploaded_image_base64 and gemini_client:
             try:
