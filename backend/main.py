@@ -1,10 +1,13 @@
 import os
 import re
 import io
+import json
 import base64
 import hashlib
 import sqlite3
 import zipfile
+import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from typing import Optional
@@ -34,8 +37,9 @@ load_dotenv()
 
 APP_NAME = "जुगनू AI"
 DB_FILE = "jugnu_data.db"
-DEFAULT_MODEL = "openai/gpt-oss-120b"
-FALLBACK_MODEL = "openai/gpt-oss-20b"
+FAST_MODEL = "openai/gpt-oss-20b"
+SMART_MODEL = "openai/gpt-oss-120b"
+CODING_MODEL = "openai/gpt-oss-120b"
 WHISPER_MODEL = "whisper-large-v3-turbo"
 GEMINI_TEXT_MODEL = "gemini-2.5-flash"
 GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image"
@@ -43,7 +47,7 @@ GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image"
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
-app = FastAPI(title="Jugnu AI Shared Backend")
+app = FastAPI(title="Jugnu AI v5 Enterprise Backend")
 
 app.add_middleware(
     CORSMiddleware,
@@ -54,7 +58,7 @@ app.add_middleware(
 )
 
 # =========================================================
-# DATABASE & SECURITY SETUP
+# DATABASE & SECURITY SETUP (ALL LEGACY TABLES PRESERVED)
 # =========================================================
 
 def get_db():
@@ -134,6 +138,7 @@ def init_db():
             username TEXT,
             memory TEXT,
             workspace TEXT DEFAULT 'General',
+            category TEXT DEFAULT 'General',
             created_at TEXT
         )
     """)
@@ -144,15 +149,39 @@ def init_db():
             language TEXT DEFAULT 'Hindi',
             bot_mode TEXT DEFAULT 'दोस्ताना',
             voice_speed TEXT DEFAULT 'सामान्य',
+            voice_accent TEXT DEFAULT 'co.in',
             custom_prompt TEXT DEFAULT ''
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS knowledge_base (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT,
+            doc_name TEXT,
+            doc_text TEXT,
+            created_at TEXT
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS scheduled_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT,
+            task_title TEXT,
+            due_time TEXT,
+            status TEXT DEFAULT 'Pending',
+            created_at TEXT
         )
     """)
 
     for sql in [
         "ALTER TABLE app_settings ADD COLUMN custom_prompt TEXT DEFAULT ''",
+        "ALTER TABLE app_settings ADD COLUMN voice_accent TEXT DEFAULT 'co.in'",
         "ALTER TABLE conversations ADD COLUMN workspace TEXT DEFAULT 'General'",
         "ALTER TABLE conversations ADD COLUMN pinned INTEGER DEFAULT 0",
         "ALTER TABLE user_memories ADD COLUMN workspace TEXT DEFAULT 'General'",
+        "ALTER TABLE user_memories ADD COLUMN category TEXT DEFAULT 'General'",
     ]:
         try:
             cur.execute(sql)
@@ -264,7 +293,7 @@ def web_search(query: str, max_results: int = 6) -> str:
     except Exception:
         return ""
 
-def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "सामान्य") -> Optional[str]:
+def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "सामान्य", voice_accent: str = "co.in") -> Optional[str]:
     if not text:
         return None
     try:
@@ -277,7 +306,8 @@ def make_tts_base64(text: str, language: str = "Hindi", voice_speed: str = "स�
             return None
         lang = "en" if language == "English" else "hi"
         slow = (voice_speed == "धीमी")
-        tts = gTTS(text=clean, lang=lang, slow=slow)
+        tld = voice_accent if voice_accent in ("co.in", "com", "co.uk", "com.au") else "co.in"
+        tts = gTTS(text=clean, lang=lang, tld=tld, slow=slow)
         audio = io.BytesIO()
         tts.write_to_fp(audio)
         audio.seek(0)
@@ -292,17 +322,18 @@ def auto_extract_memory(username: str, prompt: str, workspace: str = "General"):
     if any(re.search(pat, prompt, re.IGNORECASE) for pat in triggers):
         clean_mem = re.sub(r"^(याद रखना|याद रखो|remember that|remember)\s*", "", prompt, flags=re.IGNORECASE).strip()
         if 4 <= len(clean_mem) <= 300:
+            cat = "Personal" if re.search(r"(नाम|पसंद|name|prefer)", clean_mem, re.I) else ("Coding" if re.search(r"(code|python|js|html)", clean_mem, re.I) else "General")
             conn = get_db()
-            exists = conn.execute("SELECT id FROM user_memories WHERE username=? AND memory=? AND workspace=?", (username, clean_mem, workspace)).fetchone()
+            exists = conn.execute("SELECT id FROM user_memories WHERE username=? AND memory=?", (username, clean_mem)).fetchone()
             if not exists:
                 conn.execute(
-                    "INSERT INTO user_memories (username, memory, workspace, created_at) VALUES (?, ?, ?, ?)",
-                    (username, clean_mem, workspace, datetime.now().isoformat())
+                    "INSERT INTO user_memories (username, memory, workspace, category, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (username, clean_mem, workspace, cat, datetime.now().isoformat())
                 )
                 conn.commit()
             conn.close()
 
-def build_system_prompt(language: str, bot_mode: str, memories: list, custom_prompt: str = "", workspace: str = "General", is_voice_call: bool = False) -> str:
+def build_system_prompt(language: str, bot_mode: str, memories: list, kb_docs: list, custom_prompt: str = "", workspace: str = "General", is_voice_call: bool = False) -> str:
     modes = {
         "दोस्ताना": "तुम जुगनू AI हो। तुम बहुत friendly, सरल, सटीक और मददगार तरीके से बात करती हो।",
         "शिक्षक": "तुम जुगनू AI (Study Mode) हो। विद्यार्थी को आसान भाषा में step-by-step समझाओ और अंत में 2-3 अभ्यास प्रश्न (Quiz) भी पूछो।",
@@ -312,43 +343,64 @@ def build_system_prompt(language: str, bot_mode: str, memories: list, custom_pro
         "AI Agent": "तुम जुगनू AI (Multi-Step Research & Planning Agent) हो। किसी भी लक्ष्य को चरणबद्ध योजना (Step 1, Step 2, Step 3), विश्लेषण और तैयार रिपोर्ट के रूप में पूरा करो।"
     }
     personality = modes.get(bot_mode, modes["दोस्ताना"])
-
-    if language == "Hindi":
-        lang_inst = "\nहमेशा मुख्य रूप से स्वाभाविक हिंदी में जवाब दो।\n"
-    elif language == "English":
-        lang_inst = "\nAlways reply primarily in clear, natural English.\n"
-    else:
-        lang_inst = "\nHindi + English (Hinglish) का natural mixture इस्तेमाल करो।\n"
-
-    call_inst = "\nLIVE VOICE CALL ACTIVE: यूज़र अभी फ़ोन कॉल की तरह बोलकर बात कर रहा है। जवाब छोटा, स्वाभाविक और बातचीत जैसा (2-4 वाक्यों में) रखें, बिना किसी बुलेट पॉइंट या कोड ब्लॉक के।\n" if is_voice_call else ""
+    lang_inst = "\nहमेशा मुख्य रूप से स्वाभाविक हिंदी में जवाब दो।\n" if language == "Hindi" else ("\nAlways reply primarily in clear, natural English.\n" if language == "English" else "\nHindi + English (Hinglish) का natural mixture इस्तेमाल करो।\n")
+    call_inst = "\nLIVE VOICE CALL ACTIVE: यूज़र अभी फ़ोन कॉल की तरह बोलकर बात कर रहा है। जवाब छोटा, स्वाभाविक और बातचीत जैसा (2-4 वाक्यों में) रखें।\n" if is_voice_call else ""
     ws_inst = f"\nActive Project Workspace: {workspace}\n" if workspace and workspace != "General" else ""
     custom_inst = f"\nUser Custom Instruction: {custom_prompt}\n" if custom_prompt else ""
 
-    mem_text = ""
-    if memories:
-        mem_text = "\nUser Saved Memories:\n" + "\n".join(f"- {m['memory']}" for m in memories)
+    mem_text = ("\nUser Saved Memories:\n" + "\n".join(f"- [{m['category']}] {m['memory']}" for m in memories)) if memories else ""
+    kb_text = ("\nUser Knowledge Base Documents:\n" + "\n".join(f"--- {d['doc_name']} ---\n{d['doc_text'][:4000]}" for d in kb_docs)) if kb_docs else ""
 
-    creator_inst = """
-IMPORTANT CREATOR INFORMATION:
-अगर user पूछे कि तुम्हें किसने बनाया या तुम्हारा creator कौन है, तो हमेशा बताना कि तुम्हें अरविंद सिंह ने बनाया है।
-"""
-    return personality + lang_inst + call_inst + ws_inst + custom_inst + creator_inst + mem_text
+    creator_inst = "\nIMPORTANT CREATOR INFORMATION:\nअगर user पूछे कि तुम्हें किसने बनाया या तुम्हारा creator कौन है, तो हमेशा बताना कि तुम्हें अरविंद सिंह ने बनाया है।\n"
+    return personality + lang_inst + call_inst + ws_inst + custom_inst + creator_inst + mem_text + kb_text
 
-def run_groq_with_fallback(msgs: list) -> str:
-    if not groq_client:
-        raise RuntimeError("GROQ_API_KEY उपलब्ध नहीं है।")
-    try:
-        res = groq_client.chat.completions.create(model=DEFAULT_MODEL, messages=msgs, temperature=0.7)
-        return res.choices[0].message.content
-    except Exception:
-        res = groq_client.chat.completions.create(model=FALLBACK_MODEL, messages=msgs, temperature=0.7)
-        return res.choices[0].message.content
+def execute_model_routing(mode: str, msgs: list, convo_text: str) -> tuple[str, str]:
+    """वास्तविक AI Model Routing: auto, fast, smart, coding"""
+    m = (mode or "auto").lower()
+    if m == "fast" and groq_client:
+        try:
+            res = groq_client.chat.completions.create(model=FAST_MODEL, messages=msgs, temperature=0.6)
+            return res.choices[0].message.content, "⚡ Fast (GPT-OSS-20B)"
+        except Exception:
+            pass
 
-def run_gemini_text(convo_text: str) -> str:
-    if not gemini_client:
-        raise RuntimeError("GEMINI_API_KEY उपलब्ध नहीं है।")
-    resp = gemini_client.models.generate_content(model=GEMINI_TEXT_MODEL, contents=convo_text)
-    return resp.text
+    if m == "coding":
+        if groq_client:
+            try:
+                res = groq_client.chat.completions.create(model=CODING_MODEL, messages=msgs, temperature=0.2)
+                return res.choices[0].message.content, "💻 Coding Pro (120B)"
+            except Exception:
+                pass
+        if gemini_client:
+            resp = gemini_client.models.generate_content(model=GEMINI_TEXT_MODEL, contents=convo_text)
+            return resp.text, "💻 Coding (Gemini 2.5)"
+
+    if m == "smart":
+        if gemini_client:
+            try:
+                resp = gemini_client.models.generate_content(model=GEMINI_TEXT_MODEL, contents=convo_text)
+                return resp.text, "🧠 Smart (Gemini 2.5 Flash)"
+            except Exception:
+                pass
+        if groq_client:
+            res = groq_client.chat.completions.create(model=SMART_MODEL, messages=msgs, temperature=0.5)
+            return res.choices[0].message.content, "🧠 Smart (GPT-OSS-120B)"
+
+    # Default Auto Router
+    if groq_client:
+        try:
+            res = groq_client.chat.completions.create(model=SMART_MODEL, messages=msgs, temperature=0.7)
+            return res.choices[0].message.content, "🤖 Auto (GPT-OSS-120B)"
+        except Exception:
+            try:
+                res = groq_client.chat.completions.create(model=FAST_MODEL, messages=msgs, temperature=0.7)
+                return res.choices[0].message.content, "⚡ Auto-Fallback (20B)"
+            except Exception:
+                pass
+    if gemini_client:
+        resp = gemini_client.models.generate_content(model=GEMINI_TEXT_MODEL, contents=convo_text)
+        return resp.text, "🧠 Auto-Gemini (2.5 Flash)"
+    return "सर्वर पर AI API Key उपलब्ध नहीं है।", "None"
 
 # =========================================================
 # REQUEST MODELS
@@ -363,41 +415,65 @@ class SignupRequest(BaseModel):
     name: str
     password: str
 
-class PasswordChangeRequest(BaseModel):
-    username: str
-    old_password: str
-    new_password: str
-
 class SettingsRequest(BaseModel):
     username: str
     language: str
     bot_mode: str
     voice_speed: str
+    voice_accent: Optional[str] = "co.in"
     custom_prompt: Optional[str] = ""
 
 class RenameConvRequest(BaseModel):
     title: str
 
+class MemoryCreateRequest(BaseModel):
+    username: str
+    memory: str
+    category: Optional[str] = "General"
+    workspace: Optional[str] = "General"
+
 class MemoryUpdateRequest(BaseModel):
     memory: str
+    category: Optional[str] = "General"
 
 class ChatRequest(BaseModel):
     username: str
     conversation_id: Optional[int] = None
     workspace: Optional[str] = "General"
     prompt: str
-    ai_provider: Optional[str] = "groq"
+    ai_provider: Optional[str] = "auto"
     web_search_enabled: bool = False
     voice_response: bool = True
     is_voice_call: bool = False
+    temporary_chat: bool = False
     file_context: str = ""
     uploaded_image_base64: Optional[str] = None
     aspect_ratio: Optional[str] = "1:1"
+
+class BranchRequest(BaseModel):
+    username: str
+    source_conversation_id: int
+    up_to_index: int
+    new_title: Optional[str] = "Branched Chat"
 
 class NoteRequest(BaseModel):
     username: str
     title: str
     content: str
+
+class TaskRequest(BaseModel):
+    username: str
+    task_title: str
+    due_time: str
+
+class CodeRunRequest(BaseModel):
+    code: str
+
+class TTSRequest(BaseModel):
+    text: str
+    language: Optional[str] = "Hindi"
+    voice_speed: Optional[str] = "सामान्य"
+    voice_accent: Optional[str] = "co.in"
 
 # =========================================================
 # API ENDPOINTS
@@ -405,7 +481,7 @@ class NoteRequest(BaseModel):
 
 @app.get("/")
 def home():
-    return {"status": "online", "app": APP_NAME, "message": "जुगनू AI Backend तैयार है!"}
+    return {"status": "online", "app": APP_NAME, "version": "5.0", "message": "जुगनू AI v5 Backend तैयार है!"}
 
 @app.post("/api/login")
 def login(req: LoginRequest):
@@ -427,14 +503,8 @@ def signup(req: SignupRequest):
         raise HTTPException(status_code=400, detail="Password कम से कम 4 अक्षरों का रखें।")
     conn = get_db()
     try:
-        conn.execute(
-            "INSERT INTO users (username, name, plan, created_at) VALUES (?, ?, ?, ?)",
-            (req.username, req.name, "FREE", datetime.now().isoformat())
-        )
-        conn.execute(
-            "INSERT INTO auth_users (username, password_hash) VALUES (?, ?)",
-            (req.username, hash_password(req.password))
-        )
+        conn.execute("INSERT INTO users (username, name, plan, created_at) VALUES (?, ?, ?, ?)", (req.username, req.name, "FREE", datetime.now().isoformat()))
+        conn.execute("INSERT INTO auth_users (username, password_hash) VALUES (?, ?)", (req.username, hash_password(req.password)))
         conn.commit()
         return {"success": True, "message": "Account बन गया।"}
     except sqlite3.IntegrityError:
@@ -446,41 +516,39 @@ def signup(req: SignupRequest):
 def guest_login():
     guest_username = "guest_" + datetime.now().strftime("%Y%m%d%H%M%S")
     conn = get_db()
-    conn.execute(
-        "INSERT INTO users (username, name, plan, created_at) VALUES (?, ?, ?, ?)",
-        (guest_username, "Guest User", "FREE", datetime.now().isoformat())
-    )
-    conn.execute(
-        "INSERT INTO auth_users (username, password_hash) VALUES (?, ?)",
-        (guest_username, hash_password(os.urandom(16).hex()))
-    )
+    conn.execute("INSERT INTO users (username, name, plan, created_at) VALUES (?, ?, ?, ?)", (guest_username, "Guest User", "FREE", datetime.now().isoformat()))
+    conn.execute("INSERT INTO auth_users (username, password_hash) VALUES (?, ?)", (guest_username, hash_password(os.urandom(16).hex())))
     conn.commit()
     user = dict(conn.execute("SELECT * FROM users WHERE username=?", (guest_username,)).fetchone())
     conn.close()
     return {"success": True, "user": user}
-
-@app.post("/api/change-password")
-def change_password(req: PasswordChangeRequest):
-    conn = get_db()
-    auth = conn.execute("SELECT password_hash FROM auth_users WHERE username=?", (req.username,)).fetchone()
-    if not auth or not verify_password(req.old_password, auth["password_hash"]):
-        conn.close()
-        raise HTTPException(status_code=400, detail="पुराना Password गलत है।")
-    conn.execute("UPDATE auth_users SET password_hash=? WHERE username=?", (hash_password(req.new_password), req.username))
-    conn.commit()
-    conn.close()
-    return {"success": True, "message": "Password बदल गया।"}
 
 @app.delete("/api/account/{username}")
 def delete_user_account(username: str):
     if username == "arvind":
         raise HTTPException(status_code=403, detail="Admin अकाउंट सुरक्षित है।")
     conn = get_db()
-    for table in ["messages", "conversations", "user_memories", "notes", "app_settings", "auth_users", "users"]:
+    for table in ["messages", "conversations", "user_memories", "notes", "knowledge_base", "scheduled_tasks", "app_settings", "auth_users", "users"]:
         conn.execute(f"DELETE FROM {table} WHERE username=?", (username,))
     conn.commit()
     conn.close()
-    return {"success": True, "message": "Account और सारा डेटा स्थायी रूप से हटा दिया गया।"}
+    return {"success": True, "message": "Account और सभी बैकअप रिकॉर्ड स्थायी रूप से हटा दिए गए।"}
+
+@app.get("/api/export-all/{username}")
+def export_all_user_data(username: str):
+    conn = get_db()
+    data = {
+        "exported_at": datetime.now().isoformat(),
+        "user": dict(conn.execute("SELECT username, name, plan, created_at FROM users WHERE username=?", (username,)).fetchone() or {}),
+        "conversations": [dict(r) for r in conn.execute("SELECT * FROM conversations WHERE username=?", (username,)).fetchall()],
+        "messages": [dict(r) for r in conn.execute("SELECT id, conversation_id, role, content, created_at FROM messages WHERE username=?", (username,)).fetchall()],
+        "memories": [dict(r) for r in conn.execute("SELECT * FROM user_memories WHERE username=?", (username,)).fetchall()],
+        "notes": [dict(r) for r in conn.execute("SELECT * FROM notes WHERE username=?", (username,)).fetchall()],
+        "scheduled_tasks": [dict(r) for r in conn.execute("SELECT * FROM scheduled_tasks WHERE username=?", (username,)).fetchall()],
+        "knowledge_base": [dict(r) for r in conn.execute("SELECT id, doc_name, created_at FROM knowledge_base WHERE username=?", (username,)).fetchall()],
+    }
+    conn.close()
+    return data
 
 @app.get("/api/settings/{username}")
 def get_settings(username: str):
@@ -498,8 +566,8 @@ def get_settings(username: str):
 def update_settings(req: SettingsRequest):
     conn = get_db()
     conn.execute(
-        "INSERT OR REPLACE INTO app_settings (username, language, bot_mode, voice_speed, custom_prompt) VALUES (?, ?, ?, ?, ?)",
-        (req.username, req.language, req.bot_mode, req.voice_speed, req.custom_prompt or "")
+        "INSERT OR REPLACE INTO app_settings (username, language, bot_mode, voice_speed, voice_accent, custom_prompt) VALUES (?, ?, ?, ?, ?, ?)",
+        (req.username, req.language, req.bot_mode, req.voice_speed, req.voice_accent or "co.in", req.custom_prompt or "")
     )
     conn.commit()
     conn.close()
@@ -511,6 +579,29 @@ def get_conversations(username: str):
     rows = conn.execute("SELECT * FROM conversations WHERE username=? ORDER BY pinned DESC, id DESC", (username,)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+@app.post("/api/conversations/branch")
+def branch_conversation(req: BranchRequest):
+    conn = get_db()
+    src = conn.execute("SELECT * FROM conversations WHERE id=? AND username=?", (req.source_conversation_id, req.username)).fetchone()
+    if not src:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Conversation नहीं मिली।")
+    cur = conn.cursor()
+    cur.execute(
+        "INSERT INTO conversations (username, title, workspace, pinned, created_at) VALUES (?, ?, ?, 0, ?)",
+        (req.username, f"🌿 {src['title'][:45]}", src["workspace"] or "General", datetime.now().isoformat())
+    )
+    new_id = cur.lastrowid
+    msgs = conn.execute("SELECT role, content, image_data FROM messages WHERE conversation_id=? AND username=? ORDER BY id ASC", (req.source_conversation_id, req.username)).fetchall()
+    for m in msgs[: req.up_to_index + 1]:
+        conn.execute(
+            "INSERT INTO messages (username, conversation_id, role, content, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (req.username, new_id, m["role"], m["content"], m["image_data"], datetime.now().isoformat())
+        )
+    conn.commit()
+    conn.close()
+    return {"success": True, "conversation_id": new_id}
 
 @app.patch("/api/conversations/{username}/{conversation_id}/rename")
 def rename_conversation(username: str, conversation_id: int, req: RenameConvRequest):
@@ -525,8 +616,7 @@ def pin_conversation(username: str, conversation_id: int):
     conn = get_db()
     row = conn.execute("SELECT pinned FROM conversations WHERE id=? AND username=?", (conversation_id, username)).fetchone()
     if row:
-        new_pin = 0 if row["pinned"] else 1
-        conn.execute("UPDATE conversations SET pinned=? WHERE id=? AND username=?", (new_pin, conversation_id, username))
+        conn.execute("UPDATE conversations SET pinned=? WHERE id=? AND username=?", (0 if row["pinned"] else 1, conversation_id, username))
         conn.commit()
     conn.close()
     return {"success": True}
@@ -543,30 +633,33 @@ def delete_conversation(username: str, conversation_id: int):
 @app.get("/api/messages/{username}/{conversation_id}")
 def get_messages(username: str, conversation_id: int):
     conn = get_db()
-    rows = conn.execute(
-        "SELECT * FROM messages WHERE username=? AND conversation_id=? ORDER BY id ASC",
-        (username, conversation_id)
-    ).fetchall()
+    rows = conn.execute("SELECT * FROM messages WHERE username=? AND conversation_id=? ORDER BY id ASC", (username, conversation_id)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
 
+# SMART MEMORY ENDPOINTS (CATEGORIZE, SEARCH, ADD, EDIT, DELETE)
 @app.get("/api/memories/{username}")
-def get_memories(username: str, workspace: Optional[str] = None):
+def get_memories(username: str):
     conn = get_db()
-    if workspace and workspace != "General":
-        rows = conn.execute(
-            "SELECT * FROM user_memories WHERE username=? AND (workspace=? OR workspace='General') ORDER BY id DESC LIMIT 30",
-            (username, workspace)
-        ).fetchall()
-    else:
-        rows = conn.execute("SELECT * FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 30", (username,)).fetchall()
+    rows = conn.execute("SELECT * FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 50", (username,)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+@app.post("/api/memories")
+def add_memory(req: MemoryCreateRequest):
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO user_memories (username, memory, workspace, category, created_at) VALUES (?, ?, ?, ?, ?)",
+        (req.username, req.memory[:1000], req.workspace or "General", req.category or "General", datetime.now().isoformat())
+    )
+    conn.commit()
+    conn.close()
+    return {"success": True}
 
 @app.patch("/api/memories/{username}/{memory_id}")
 def update_memory(username: str, memory_id: int, req: MemoryUpdateRequest):
     conn = get_db()
-    conn.execute("UPDATE user_memories SET memory=? WHERE id=? AND username=?", (req.memory[:1000], memory_id, username))
+    conn.execute("UPDATE user_memories SET memory=?, category=? WHERE id=? AND username=?", (req.memory[:1000], req.category or "General", memory_id, username))
     conn.commit()
     conn.close()
     return {"success": True}
@@ -587,6 +680,63 @@ def clear_memories(username: str):
     conn.close()
     return {"success": True}
 
+# KNOWLEDGE BASE ENDPOINTS
+@app.get("/api/kb/{username}")
+def list_kb(username: str):
+    conn = get_db()
+    rows = conn.execute("SELECT id, doc_name, created_at FROM knowledge_base WHERE username=? ORDER BY id DESC", (username,)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+@app.post("/api/kb/{username}")
+async def upload_kb_doc(username: str, file: UploadFile = File(...)):
+    content = await file.read()
+    fname = file.filename.lower()
+    if fname.endswith(".pdf"):
+        reader = PdfReader(io.BytesIO(content))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    elif fname.endswith(".docx"):
+        text = extract_docx_text(content)
+    else:
+        text = content.decode("utf-8", errors="ignore")
+    conn = get_db()
+    conn.execute("INSERT INTO knowledge_base (username, doc_name, doc_text, created_at) VALUES (?, ?, ?, ?)", (username, file.filename, text[:40000], datetime.now().isoformat()))
+    conn.commit()
+    conn.close()
+    return {"success": True, "filename": file.filename}
+
+@app.delete("/api/kb/{username}/{doc_id}")
+def delete_kb_doc(username: str, doc_id: int):
+    conn = get_db()
+    conn.execute("DELETE FROM knowledge_base WHERE id=? AND username=?", (doc_id, username))
+    conn.commit()
+    conn.close()
+    return {"success": True}
+
+# SCHEDULED TASKS & NOTES
+@app.get("/api/tasks/{username}")
+def get_tasks(username: str):
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM scheduled_tasks WHERE username=? ORDER BY id DESC", (username,)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+@app.post("/api/tasks")
+def add_task(req: TaskRequest):
+    conn = get_db()
+    conn.execute("INSERT INTO scheduled_tasks (username, task_title, due_time, status, created_at) VALUES (?, ?, ?, 'Pending', ?)", (req.username, req.task_title, req.due_time, datetime.now().isoformat()))
+    conn.commit()
+    conn.close()
+    return {"success": True}
+
+@app.delete("/api/tasks/{username}/{task_id}")
+def delete_task(username: str, task_id: int):
+    conn = get_db()
+    conn.execute("DELETE FROM scheduled_tasks WHERE id=? AND username=?", (task_id, username))
+    conn.commit()
+    conn.close()
+    return {"success": True}
+
 @app.get("/api/notes/{username}")
 def get_notes(username: str):
     conn = get_db()
@@ -597,13 +747,36 @@ def get_notes(username: str):
 @app.post("/api/notes")
 def add_note(req: NoteRequest):
     conn = get_db()
-    conn.execute(
-        "INSERT INTO notes (username, title, content, created_at) VALUES (?, ?, ?, ?)",
-        (req.username, req.title or "Note", req.content, datetime.now().isoformat())
-    )
+    conn.execute("INSERT INTO notes (username, title, content, created_at) VALUES (?, ?, ?, ?)", (req.username, req.title or "Note", req.content, datetime.now().isoformat()))
     conn.commit()
     conn.close()
     return {"success": True}
+
+# SAFE PYTHON CODE RUNNER
+@app.post("/api/run-code")
+def run_python_code(req: CodeRunRequest):
+    blocked = ["os.system", "subprocess", "shutil.rmtree", "open(", "eval(", "exec(", "__import__"]
+    if any(b in req.code for b in blocked):
+        return {"output": "⚠️ सुरक्षा कारणों से सिस्टम फाइल या शेल कमांड ब्लॉक हैं।"}
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False, encoding="utf-8") as tmp:
+        tmp.write(req.code)
+        tmp_path = tmp.name
+    try:
+        proc = subprocess.run(["python", tmp_path], capture_output=True, text=True, timeout=5)
+        out = proc.stdout if proc.returncode == 0 else proc.stderr
+        return {"output": out or "✅ कोड सफलतापूर्वक चला (कोई प्रिंट आउटपुट नहीं)।"}
+    except subprocess.TimeoutExpired:
+        return {"output": "⏳ कोड 5 सेकंड से अधिक समय लेने के कारण रोक दिया गया।"}
+    except Exception as e:
+        return {"output": f"Error: {e}"}
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+@app.post("/api/tts")
+def read_aloud_tts(req: TTSRequest):
+    audio_b64 = make_tts_base64(req.text, req.language or "Hindi", req.voice_speed or "सामान्य", req.voice_accent or "co.in")
+    return {"audio_base64": audio_b64}
 
 @app.post("/api/upload-doc")
 async def upload_doc(file: UploadFile = File(...)):
@@ -618,10 +791,7 @@ async def upload_doc(file: UploadFile = File(...)):
     elif fname.endswith(".docx"):
         text = extract_docx_text(content)
     else:
-        try:
-            text = content.decode("utf-8")
-        except Exception:
-            text = content.decode("latin-1", errors="ignore")
+        text = content.decode("utf-8", errors="ignore")
     return {"type": "doc", "filename": file.filename, "text": text[:35000]}
 
 @app.post("/api/transcribe")
@@ -645,36 +815,32 @@ def chat(req: ChatRequest):
     conn = get_db()
     conv_id = req.conversation_id
     ws = req.workspace or "General"
-    if not conv_id:
-        cur = conn.cursor()
-        cur.execute(
-            "INSERT INTO conversations (username, title, workspace, pinned, created_at) VALUES (?, ?, ?, 0, ?)",
-            (req.username, req.prompt[:50], ws, datetime.now().isoformat())
-        )
-        conv_id = cur.lastrowid
+    is_temp = req.temporary_chat
 
-    past_rows = conn.execute(
-        "SELECT role, content FROM messages WHERE username=? AND conversation_id=? ORDER BY id DESC LIMIT 12",
-        (req.username, conv_id)
-    ).fetchall()
-    history_msgs = [{"role": r["role"], "content": r["content"]} for r in reversed(past_rows)]
+    history_msgs = []
+    if not is_temp:
+        if not conv_id:
+            cur = conn.cursor()
+            cur.execute("INSERT INTO conversations (username, title, workspace, pinned, created_at) VALUES (?, ?, ?, 0, ?)", (req.username, req.prompt[:50], ws, datetime.now().isoformat()))
+            conv_id = cur.lastrowid
 
-    conn.execute(
-        "INSERT INTO messages (username, conversation_id, role, content, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (req.username, conv_id, "user", req.prompt, req.uploaded_image_base64, datetime.now().isoformat())
-    )
-    conn.commit()
+        past_rows = conn.execute("SELECT role, content FROM messages WHERE username=? AND conversation_id=? ORDER BY id DESC LIMIT 12", (req.username, conv_id)).fetchall()
+        history_msgs = [{"role": r["role"], "content": r["content"]} for r in reversed(past_rows)]
 
-    auto_extract_memory(req.username, req.prompt, ws)
+        conn.execute("INSERT INTO messages (username, conversation_id, role, content, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)", (req.username, conv_id, "user", req.prompt, req.uploaded_image_base64, datetime.now().isoformat()))
+        conn.commit()
+        auto_extract_memory(req.username, req.prompt, ws)
 
     settings = conn.execute("SELECT * FROM app_settings WHERE username=?", (req.username,)).fetchone()
     language = settings["language"] if settings else "Hindi"
     bot_mode = settings["bot_mode"] if settings else "दोस्ताना"
     voice_speed = settings["voice_speed"] if settings else "सामान्य"
+    voice_accent = settings["voice_accent"] if (settings and "voice_accent" in settings.keys()) else "co.in"
     custom_prompt = settings["custom_prompt"] if (settings and "custom_prompt" in settings.keys()) else ""
 
     reply_text = ""
     image_b64 = None
+    used_model_badge = "Jugnu Core"
 
     if is_creator_question(req.prompt):
         reply_text = creator_answer()
@@ -683,23 +849,14 @@ def chat(req: ChatRequest):
         if img_bytes:
             image_b64 = base64.b64encode(img_bytes).decode("utf-8")
             reply_text = "✨ मैंने आपके लिए HD तस्वीर तैयार कर दी है।"
+            used_model_badge = "🎨 Gemini 3.1 Image"
         else:
             reply_text = f"Image बनाने में समस्या आई: {err}"
-    elif re.search(r"^(याद रखना|याद रखो|remember that|remember)\b", req.prompt.strip(), re.IGNORECASE):
-        mem = re.sub(r"^(याद रखना|याद रखो|remember that|remember)\b", "", req.prompt.strip(), flags=re.IGNORECASE).strip()
-        if mem:
-            conn.execute("INSERT INTO user_memories (username, memory, workspace, created_at) VALUES (?, ?, ?, ?)", (req.username, mem[:1000], ws, datetime.now().isoformat()))
-            reply_text = f"ठीक है 😊 मैंने इसे **{ws}** प्रोजेक्ट की Smart Memory में save कर लिया।"
     else:
-        if ws != "General":
-            memories = conn.execute(
-                "SELECT memory FROM user_memories WHERE username=? AND (workspace=? OR workspace='General') ORDER BY id DESC LIMIT 25",
-                (req.username, ws)
-            ).fetchall()
-        else:
-            memories = conn.execute("SELECT memory FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 25", (req.username,)).fetchall()
+        memories = [] if is_temp else conn.execute("SELECT memory, category FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 25", (req.username,)).fetchall()
+        kb_docs = [] if is_temp else conn.execute("SELECT doc_name, doc_text FROM knowledge_base WHERE username=? ORDER BY id DESC LIMIT 5", (req.username,)).fetchall()
+        sys_prompt = build_system_prompt(language, bot_mode, memories, kb_docs, custom_prompt, ws, req.is_voice_call)
 
-        sys_prompt = build_system_prompt(language, bot_mode, memories, custom_prompt, ws, req.is_voice_call)
         extra = ""
         if req.web_search_enabled:
             extra += web_search(req.prompt)
@@ -714,49 +871,30 @@ def chat(req: ChatRequest):
                 img_bytes = base64.b64decode(req.uploaded_image_base64)
                 resp = gemini_client.models.generate_content(
                     model=GEMINI_TEXT_MODEL,
-                    contents=[
-                        sys_prompt + "\n" + req.prompt,
-                        types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg")
-                    ]
+                    contents=[sys_prompt + "\n" + req.prompt, types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg")]
                 )
                 reply_text = resp.text
+                used_model_badge = "👁️ Gemini Vision"
             except Exception as e:
                 reply_text = f"फोटो पढ़ने में समस्या आई: {e}"
-
-        elif req.ai_provider == "gemini":
-            try:
-                reply_text = run_gemini_text(convo_text)
-            except Exception:
-                try:
-                    reply_text = run_groq_with_fallback(msgs)
-                except Exception as e2:
-                    reply_text = f"AI response में समस्या आई: {e2}"
         else:
-            try:
-                reply_text = run_groq_with_fallback(msgs)
-            except Exception:
-                try:
-                    reply_text = run_gemini_text(convo_text)
-                except Exception as e2:
-                    reply_text = f"AI response में समस्या आई: {e2}"
+            reply_text, used_model_badge = execute_model_routing(req.ai_provider or "auto", msgs, convo_text)
 
-    conn.execute(
-        "INSERT INTO messages (username, conversation_id, role, content, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (req.username, conv_id, "assistant", reply_text, image_b64, datetime.now().isoformat())
-    )
+    if not is_temp and conv_id:
+        conn.execute("INSERT INTO messages (username, conversation_id, role, content, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)", (req.username, conv_id, "assistant", reply_text, image_b64, datetime.now().isoformat()))
+        msg_count = conn.execute("SELECT COUNT(*) as c FROM messages WHERE conversation_id=? AND role='user'", (conv_id,)).fetchone()["c"]
+        if msg_count == 1:
+            conn.execute("UPDATE conversations SET title=? WHERE id=?", (req.prompt[:50], conv_id))
+        conn.commit()
 
-    msg_count = conn.execute("SELECT COUNT(*) as c FROM messages WHERE conversation_id=? AND role='user'", (conv_id,)).fetchone()["c"]
-    if msg_count == 1:
-        conn.execute("UPDATE conversations SET title=? WHERE id=?", (req.prompt[:50], conv_id))
-
-    conn.commit()
     conn.close()
 
-    audio_b64 = make_tts_base64(reply_text, language, voice_speed) if (req.voice_response or req.is_voice_call) else None
+    audio_b64 = make_tts_base64(reply_text, language, voice_speed, voice_accent) if (req.voice_response or req.is_voice_call) else None
 
     return {
         "conversation_id": conv_id,
         "reply": reply_text,
+        "model_used": used_model_badge,
         "image_base64": image_b64,
         "audio_base64": audio_b64
     }

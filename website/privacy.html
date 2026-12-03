@@ -3,54 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Privacy Policy & Terms — Jugnu AI</title>
+  <title>Privacy Policy & System Transparency — Jugnu AI</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-950 text-gray-200 font-sans leading-relaxed p-6 md:p-12">
   <div class="max-w-3xl mx-auto bg-gray-900 border border-yellow-500/30 rounded-2xl p-6 md:p-10 space-y-6">
     <div class="flex items-center justify-between border-b border-gray-800 pb-4">
-      <h1 class="text-2xl md:text-3xl font-extrabold text-yellow-400">🔒 Privacy Policy & Terms of Use</h1>
+      <h1 class="text-2xl md:text-3xl font-extrabold text-yellow-400">🔒 Privacy Policy & वास्तविक सिस्टम पारदर्शिता</h1>
       <a href="index.html" class="px-4 py-1.5 rounded-lg bg-yellow-500 text-black font-bold text-sm">⬅️ ऐप पर लौटें</a>
     </div>
 
-    <p class="text-xs text-gray-400">अंतिम अपडेट (Last Updated): दिसंबर 2026 • उत्पाद: Jugnu AI (Powered by Arvind Singh)</p>
+    <p class="text-xs text-gray-400">प्रभावी तिथि: 3 दिसंबर 2026 • उत्पाद: Jugnu AI (Powered by Arvind Singh)</p>
 
     <section class="space-y-2">
-      <h2 class="text-lg font-bold text-yellow-300">1. हम कौन-सा डेटा एकत्र करते हैं?</h2>
-      <p class="text-sm text-gray-300">Jugnu AI केवल आपकी सेवा को चलाने के लिए आवश्यक जानकारी सुरक्षित रखता है: आपका नाम, यूज़रनेम, एन्क्रिप्टेड पासवर्ड, चैट हिस्ट्री, प्रोजेक्ट नोट्स और आपके द्वारा सेव की गई Smart Memory।</p>
-    </section>
-
-    <section class="space-y-2">
-      <h2 class="text-lg font-bold text-yellow-300">2. पासवर्ड सुरक्षा (PBKDF2 Hashing) और Session प्रबंधन</h2>
-      <p class="text-sm text-gray-300">आपके पासवर्ड को कभी भी सादे टेक्स्ट (Plain Text) में सेव नहीं किया जाता—इसे <b>Salted PBKDF2-SHA256</b> क्रिप्टोग्राफी से सुरक्षित रखा जाता है। यूज़र ऐप के अंदर <b>Account & Sessions</b> मेन्यू से कभी भी सभी डिवाइस से लॉगआउट कर सकते हैं।</p>
-    </section>
-
-    <section class="space-y-2">
-      <h2 class="text-lg font-bold text-yellow-300">3. डेटा कितने समय तक रहता है (Data Retention Policy)?</h2>
+      <h2 class="text-lg font-bold text-yellow-300">1. डेटा कितने समय तक रखा जाता है (Data Retention)?</h2>
       <ul class="list-disc ml-5 text-sm text-gray-300 space-y-1">
-        <li><b>Registered Accounts:</b> आपकी चैट हिस्ट्री और मेमोरी तब तक सुरक्षित रहती है जब तक आप स्वयं उसे डिलीट न करें या अपना अकाउंट बंद न करें।</li>
-        <li><b>Uploaded Files (PDF/Word/Images):</b> अपलोड की गई फाइलों का टेक्स्ट केवल आपके वर्तमान प्रश्न का उत्तर देने के लिए प्रोसेस किया जाता है और सर्वर पर स्थायी रूप से स्टोर नहीं किया जाता।</li>
-        <li><b>Guest Mode:</b> गेस्ट सेशन का डेटा अस्थायी होता है और लॉगआउट या ब्राउज़र डेटा साफ़ करने पर हट जाता है।</li>
+        <li><b>Registered Account (Chats, Memories, Knowledge Base, Tasks):</b> आपका डेटा सक्रिय रूप से तब तक SQLite डेटाबेस में रहता है जब तक आप स्वयं उसे डिलीट न करें।</li>
+        <li><b>Temporary Chat (🕵️ Temp Mode):</b> इस मोड में की गई बातचीत डेटाबेस में सेव नहीं होती और टैब बंद होते ही समाप्त हो जाती है।</li>
+        <li><b>सामान्य चैट अटैचमेंट्स:</b> सामान्य चैट में भेजी गई फ़ाइलें केवल उस प्रश्न के उत्तर के लिए प्रोसेस होती हैं, स्थायी रूप से स्टोर नहीं होतीं।</li>
       </ul>
     </section>
 
     <section class="space-y-2">
-      <h2 class="text-lg font-bold text-yellow-300">4. Account और डेटा Delete कैसे करें?</h2>
-      <p class="text-sm text-gray-300">आप किसी भी समय ऐप के साइडबार में <b>🔐 Account & Sessions → Delete Account</b> बटन पर क्लिक करके अपना अकाउंट, चैट हिस्ट्री, नोट्स और सेव्ड मेमोरी स्थायी रूप से हटा सकते हैं। इसके अतिरिक्त आप नीचे दिए गए ईमेल पर अनुरोध भेजकर भी 48 घंटों के भीतर डेटा हटवा सकते हैं।</p>
+      <h2 class="text-lg font-bold text-yellow-300">2. Account Delete करने के बाद क्या Backup भी हटता है?</h2>
+      <p class="text-sm text-gray-300"><b>हाँ।</b> जब आप ऐप के <b>Data Export Center → Permanently Delete Account & Backups</b> पर क्लिक करते हैं, तो सर्वर का <code>DELETE /api/account/{username}</code> सिस्टम तुरंत सभी 9 डेटाबेस टेबल्स (<code>users</code>, <code>auth_users</code>, <code>conversations</code>, <code>messages</code>, <code>user_memories</code>, <code>knowledge_base</code>, <code>scheduled_tasks</code>, <code>notes</code>, <code>app_settings</code>) से आपका पूरा रिकॉर्ड स्थायी रूप से मिटा देता है और हमारे पास कोई अलग छुपा हुआ बैकअप नहीं रखा जाता।</p>
     </section>
 
     <section class="space-y-2">
-      <h2 class="text-lg font-bold text-yellow-300">5. Third-Party AI Providers व विज्ञापन नीतियाँ</h2>
+      <h2 class="text-lg font-bold text-yellow-300">3. Third-Party AI Providers को कौन-सा डेटा भेजा जाता है?</h2>
       <ul class="list-disc ml-5 text-sm text-gray-300 space-y-1">
-        <li><b>AI Processing (Groq & Google Gemini):</b> आपके प्रश्नों के उत्तर और इमेज जनरेट करने के लिए प्रॉम्प्ट सुरक्षित API के माध्यम से <b>Groq Inc.</b> और <b>Google Gemini</b> को भेजे जाते हैं, जो उनकी संबंधित एंटरप्राइज डेटा गोपनीयता नीतियों के अधीन हैं। कृपया संवेदनशील बैंकिंग पासवर्ड या व्यक्तिगत पहचान दस्तावेज़ साझा न करें।</li>
-        <li><b>Advertising (Adsterra):</b> ऐप को मुफ़्त बनाए रखने के लिए तृतीय-पक्ष विज्ञापन नेटवर्क (Adsterra) कुकीज़ या गैर-व्यक्तिगत ब्राउज़र जानकारी का उपयोग कर सकते हैं।</li>
+        <li><b>Groq Inc. & Google Gemini:</b> केवल आपका लिखा हुआ प्रश्न (Prompt), वर्तमान चैट का संदर्भ और चुनी हुई Memory API के माध्यम से उत्तर जनरेट करने के लिए भेजी जाती है। आपका पासवर्ड (PBKDF2-SHA256 हैश) कभी भी किसी Third-party को नहीं भेजा जाता।</li>
+        <li><b>Adsterra:</b> विज्ञापन दिखाने के लिए केवल गैर-व्यक्तिगत ब्राउज़र/डिवाइस सिग्नल उपयोग होते हैं।</li>
       </ul>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-bold text-yellow-300">4. यूज़र अपना पूरा डेटा Download कैसे कर सकता है?</h2>
+      <p class="text-sm text-gray-300">आप किसी भी समय साइडबार में <b>📦 Data Export Center & Privacy → Download My Complete Data (JSON)</b> बटन पर क्लिक करके अपनी सभी चैट्स, मेमोरी, नोट्स और टास्क की पूरी फाइल तुरंत अपने डिवाइस में डाउनलोड कर सकते हैं।</p>
     </section>
 
     <section class="space-y-2 bg-gray-800/70 p-4 rounded-xl border border-gray-700">
-      <h2 class="text-lg font-bold text-yellow-300">6. शिकायत निवारण और संपर्क विवरण (Privacy Contact)</h2>
-      <p class="text-sm text-gray-300">डेटा प्राइवेसी, अकाउंट डिलीट करने या किसी भी शिकायत से जुड़े सवालों के लिए आप हमारे डेटा सुरक्षा संपर्क पर सीधा संदेश भेज सकते हैं:</p>
-      <p class="text-sm text-yellow-400 font-semibold">📧 Email: support@jugnuai.in (या ऐप के About पेज के माध्यम से संपर्क करें) • समाधान समय: 48 कार्य घंटे</p>
+      <h2 class="text-lg font-bold text-yellow-300">5. शिकायत या सहायता के लिए संपर्क कहाँ करें?</h2>
+      <p class="text-sm text-gray-300">प्राइवेसी, डेटा डिलीशन या तकनीकी सहायता के लिए सीधे संपर्क करें:</p>
+      <p class="text-sm text-yellow-400 font-semibold">📧 Email: support@jugnuai.in • डेवलपर: अरविंद सिंह (समीक्षा समय: 24–48 कार्य घंटे)</p>
     </section>
   </div>
 </body>

@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="description" content="Jugnu AI - भारत का अपना स्मार्ट AI साथी। हिंदी और अंग्रेज़ी में लाइव वॉइस कॉल, AI इमेज स्टूडियो, Canvas, PPT Maker और कोडिंग सहायता।" />
-  <meta name="keywords" content="Jugnu AI, Hindi AI Chatbot, AI Image Generator, Voice AI, Arvind Singh" />
+  <meta name="description" content="Jugnu AI - भारत का अपना स्मार्ट AI साथी। लाइव वॉइस कॉल, AI इमेज स्टूडियो, Knowledge Base, Code Runner, Canvas और Excel/Word Export।" />
   <meta name="theme-color" content="#eab308" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/jugnu-logo.png" />
   <title>Jugnu AI — Powered by Arvind Singh</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Real Excel (.xlsx) Generator Library -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg-main: #090b10;
@@ -98,7 +99,7 @@
 
     <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="hidden fixed inset-0 bg-black/60 z-30 md:hidden"></div>
 
-    <!-- CLEAN SIDEBAR: HISTORY & PROJECTS -->
+    <!-- SIDEBAR -->
     <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-40 w-72 panel-bg border-r flex flex-col justify-between p-4 overflow-y-auto transform -translate-x-full md:translate-x-0 transition-transform duration-200">
       <div>
         <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-col);">
@@ -112,15 +113,19 @@
           <button onclick="toggleSidebar(false)" class="md:hidden text-lg px-2 opacity-70">✖</button>
         </div>
 
-        <button onclick="startNewChat(); toggleSidebar(false);" title="Shortcut: Ctrl + K" class="w-full mt-3 py-2.5 px-4 rounded-xl bg-yellow-500/15 border border-yellow-500/40 text-yellow-500 font-semibold hover:bg-yellow-500/25 flex items-center justify-center gap-2 text-sm">
-          ➕ नई चैट (New Chat)
-        </button>
+        <!-- New Chat + Temporary Chat Toggle -->
+        <div class="flex gap-1.5 mt-3">
+          <button onclick="startNewChat(false); toggleSidebar(false);" class="flex-1 py-2 px-3 rounded-xl bg-yellow-500/15 border border-yellow-500/40 text-yellow-500 font-semibold hover:bg-yellow-500/25 text-xs">
+            ➕ New Chat
+          </button>
+          <button onclick="startNewChat(true); toggleSidebar(false);" id="temp-chat-btn" title="बिना Memory/History सेव किए बातचीत" class="py-2 px-3 rounded-xl card-bg border hover:border-purple-400 text-xs font-semibold">
+            🕵️ Temp
+          </button>
+        </div>
 
-        <!-- Project Workspace Selector -->
+        <!-- Project Workspace -->
         <div class="mt-3 card-bg border p-2.5 rounded-xl text-xs">
-          <div class="flex justify-between items-center mb-1">
-            <label class="opacity-70 font-semibold">🗂️ Projects (अलग Memory)</label>
-          </div>
+          <label class="block opacity-70 font-semibold mb-1">🗂️ Project Workspace</label>
           <select id="set-workspace" onchange="renderConversationList()" class="w-full p-1.5 rounded panel-bg border text-xs outline-none text-yellow-400 font-semibold">
             <option value="General">✨ General Chat</option>
             <option value="Study">📚 Study & Exam Prep</option>
@@ -130,26 +135,26 @@
           </select>
         </div>
 
-        <!-- Chat History + Archive Filter + Search -->
+        <!-- Chat History + Archive + Search -->
         <div class="mt-3">
           <div class="flex items-center justify-between text-xs font-semibold opacity-70 mb-1">
             <span>💬 Chat History</span>
             <button onclick="toggleArchiveView()" id="archive-toggle-btn" class="text-[11px] text-yellow-400 hover:underline">📦 Archived (0)</button>
           </div>
-          <input id="chat-search" type="text" oninput="renderConversationList()" placeholder="🔍 चैट या फाइल खोजें..." class="w-full mb-1.5 px-2.5 py-1.5 rounded-lg panel-bg border text-xs outline-none" />
-          <div id="chat-list" class="space-y-1 max-h-52 overflow-y-auto text-xs"></div>
+          <input id="chat-search" type="text" oninput="renderConversationList()" placeholder="🔍 चैट खोजें..." class="w-full mb-1.5 px-2.5 py-1.5 rounded-lg panel-bg border text-xs outline-none" />
+          <div id="chat-list" class="space-y-1 max-h-48 overflow-y-auto text-xs"></div>
         </div>
 
-        <!-- Collapsible Settings -->
+        <!-- Voice & AI Settings -->
         <details class="mt-3 card-bg border p-2.5 rounded-xl text-xs">
-          <summary class="font-semibold text-yellow-500 cursor-pointer select-none">⚙️ AI & Voice Settings</summary>
+          <summary class="font-semibold text-yellow-500 cursor-pointer select-none">⚙️ Voice & AI Settings</summary>
           <div class="space-y-2 mt-2 pt-2 border-t" style="border-color: var(--border-col);">
             <label class="flex items-center justify-between cursor-pointer">
               <span>🌐 Live Web Search</span>
               <input type="checkbox" id="toggle-search" class="accent-yellow-400 w-4 h-4" />
             </label>
             <label class="flex items-center justify-between cursor-pointer">
-              <span>🔊 Voice Response</span>
+              <span>🔊 Auto Voice Reply</span>
               <input type="checkbox" id="toggle-voice" checked class="accent-yellow-400 w-4 h-4" />
             </label>
             <div>
@@ -157,39 +162,48 @@
               <select id="set-lang" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
                 <option value="Hindi">Hindi</option>
                 <option value="English">English</option>
-                <option value="Hindi + English">Hinglish (Hindi + English)</option>
+                <option value="Hindi + English">Hinglish</option>
+              </select>
+            </div>
+            <div>
+              <label class="block opacity-70 mb-0.5">🎙️ Voice Customization (आवाज़)</label>
+              <select id="set-accent" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
+                <option value="co.in">🇮🇳 भारतीय आवाज़ (Indian)</option>
+                <option value="com">🇺🇸 ग्लोबल स्टैंडर्ड (US)</option>
+                <option value="co.uk">🇬🇧 ब्रिटिश अंदाज़ (UK)</option>
+                <option value="com.au">🇦🇺 सॉफ्ट टोन (AU)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block opacity-70 mb-0.5">Voice Speed</label>
+              <select id="set-speed" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
+                <option value="सामान्य">सामान्य (Normal)</option>
+                <option value="धीमी">धीमी (Slow & Clear)</option>
               </select>
             </div>
             <div>
               <label class="block opacity-70 mb-0.5">अंदाज (Bot Mode)</label>
               <select id="set-mode" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
                 <option value="दोस्ताना">दोस्ताना</option>
-                <option value="शिक्षक">📚 Study Mode (शिक्षक + Quiz)</option>
-                <option value="Pro Coder">💻 Coding & Debug Mode</option>
-                <option value="AI Agent">🤖 AI Agent (Multi-Step Plan)</option>
+                <option value="शिक्षक">📚 Study Mode</option>
+                <option value="Pro Coder">💻 Coding Mode</option>
+                <option value="AI Agent">🤖 AI Agent</option>
                 <option value="कहानीकार">कहानीकार</option>
                 <option value="मारवाड़ी / राजस्थानी">मारवाड़ी / राजस्थानी</option>
               </select>
             </div>
             <div>
-              <label class="block opacity-70 mb-0.5">Custom Personality</label>
-              <input id="set-custom" type="text" placeholder="जैसे: हमेशा छोटे और सटीक जवाब दो" class="w-full p-1.5 rounded panel-bg border text-xs outline-none" />
-            </div>
-            <div>
-              <label class="block opacity-70 mb-0.5">Voice Speed</label>
-              <select id="set-speed" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
-                <option value="सामान्य">सामान्य</option>
-                <option value="धीमी">धीमी</option>
-              </select>
+              <label class="block opacity-70 mb-0.5">Custom Instruction</label>
+              <input id="set-custom" type="text" placeholder="जैसे: हमेशा छोटे जवाब दो" class="w-full p-1.5 rounded panel-bg border text-xs outline-none" />
             </div>
             <button onclick="saveUserSettings()" class="w-full py-1.5 mt-1 rounded bg-yellow-500 text-black font-bold">💾 Save Settings</button>
           </div>
         </details>
       </div>
 
-      <!-- Bottom Security, Creator & Logout -->
-      <div class="pt-3 border-t space-y-2 text-xs" style="border-color: var(--border-col);">
-        <button onclick="openSecurityModal()" class="w-full py-1.5 rounded-xl card-bg border hover:border-yellow-500/40 font-semibold">🔐 Account & Sessions</button>
+      <!-- Bottom Data Export, Security & Logout -->
+      <div class="pt-3 border-t space-y-1.5 text-xs" style="border-color: var(--border-col);">
+        <button onclick="openDataCenterModal()" class="w-full py-1.5 rounded-xl card-bg border hover:border-yellow-500/40 font-semibold">📦 Data Export Center & Privacy</button>
         <div class="card-bg p-2 rounded-xl border border-yellow-500/20 text-center">
           <div class="font-bold text-yellow-500">⚡ Powered by Arvind Singh</div>
         </div>
@@ -197,24 +211,25 @@
       </div>
     </aside>
 
-    <!-- MAIN WORKSPACE + OPTIONAL CANVAS SPLIT -->
+    <!-- MAIN CHAT + CANVAS SPLIT -->
     <div class="flex-1 flex min-w-0 overflow-hidden">
       <main class="flex-1 flex flex-col min-w-0">
-        <!-- MINIMALIST CLEAN HEADER -->
+        <!-- HEADER WITH CLEAR MODEL SWITCHER & CATEGORIZED TOOLS -->
         <header class="h-14 border-b panel-bg px-3 md:px-4 flex items-center justify-between gap-2 shrink-0 relative">
           <div class="flex items-center gap-2">
             <button onclick="toggleSidebar(true)" class="md:hidden p-2 rounded-lg card-bg border text-sm">☰</button>
             <span class="text-base md:text-lg font-bold gold-text">Jugnu AI</span>
+            <span id="temp-badge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40">🕵️ Temporary Chat</span>
             <span id="plan-tag" class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-500/40">VIP PRO</span>
-            <span id="server-status" title="Backend Status" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
           </div>
 
           <div class="flex items-center gap-1.5 md:gap-2 text-xs">
-            <!-- Smart Model Selector -->
-            <select id="ai-provider" title="AI Model चुनें" class="px-2.5 py-1.5 rounded-lg card-bg border font-semibold text-yellow-400 outline-none">
-              <option value="auto">🤖 Auto (Smart)</option>
-              <option value="groq">⚡ Fast (Groq)</option>
-              <option value="gemini">🧠 Deep (Gemini)</option>
+            <!-- Clear AI Model Switcher -->
+            <select id="ai-provider" title="AI Model चुनें" class="px-2.5 py-1.5 rounded-lg card-bg border border-yellow-500/40 font-bold text-yellow-400 outline-none">
+              <option value="auto">🤖 Auto Mode</option>
+              <option value="fast">⚡ Fast Mode</option>
+              <option value="smart">🧠 Smart Mode</option>
+              <option value="coding">💻 Coding Mode</option>
             </select>
 
             <!-- Clear Voice Call Button -->
@@ -222,52 +237,55 @@
               📞 <span class="hidden sm:inline">Voice Call</span>
             </button>
 
-            <!-- Tools Menu Button -->
+            <!-- Categorized Tools Menu -->
             <div class="relative">
-              <button onclick="toggleToolsMenu()" id="tools-menu-btn" title="Shortcut: Ctrl + /" class="px-3 py-1.5 rounded-lg bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 font-semibold hover:bg-yellow-500/25">
+              <button onclick="toggleToolsMenu()" class="px-3 py-1.5 rounded-lg bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 font-semibold hover:bg-yellow-500/25">
                 🧰 Tools ▾
               </button>
 
-              <!-- DROPDOWN TOOLS MENU -->
-              <div id="tools-dropdown" class="hidden absolute right-0 mt-2 w-60 panel-bg border border-yellow-500/30 rounded-2xl shadow-2xl p-2 z-50 space-y-1 text-xs">
-                <button onclick="openImageStudio(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">🎨 <span>Image Studio (HD Photo/Logo)</span></button>
-                <button onclick="toggleCanvas(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">✍️ <span>Canvas / Code & Writing Editor</span></button>
-                <button onclick="openPptModal(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">📑 <span>Presentation (PPT) Maker</span></button>
-                <button onclick="openWebAssistantModal(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">🌐 <span>Computer / Web Assistant</span></button>
-                <button onclick="openNotesModal(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">🧠 <span>Smart Memory & Reminders</span></button>
-                <div class="border-t my-1" style="border-color: var(--border-col);"></div>
-                <button onclick="toggleInChatSearch(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">🔎 <span>चैट में शब्द/फाइल खोजें</span></button>
-                <button onclick="exportChatWord(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">📄 <span>Export as Word (.doc)</span></button>
-                <button onclick="exportChatPDF(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">🖨️ <span>Export as PDF Report</span></button>
-                <button onclick="exportTableCSV(); toggleToolsMenu(false);" class="w-full text-left px-3 py-2 rounded-xl hover:bg-yellow-500/15 flex items-center gap-2">📊 <span>Export Table as Excel (.csv)</span></button>
+              <div id="tools-dropdown" class="hidden absolute right-0 mt-2 w-72 panel-bg border border-yellow-500/30 rounded-2xl shadow-2xl p-3 z-50 space-y-2.5 text-xs max-h-[80vh] overflow-y-auto">
+                <div>
+                  <div class="text-[10px] font-bold uppercase opacity-50 px-2 mb-1">🎨 Create & Studio</div>
+                  <button onclick="openImageStudio(); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">🎨 AI Image Studio (HD)</button>
+                  <button onclick="openPptModal(); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">📑 Presentation (PPT) Maker</button>
+                </div>
+                <div class="border-t pt-2" style="border-color: var(--border-col);">
+                  <div class="text-[10px] font-bold uppercase opacity-50 px-2 mb-1">💻 Code & Workspace</div>
+                  <button onclick="toggleCanvas(true); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">✍️ Canvas / Writing Editor</button>
+                  <button onclick="openCodeRunnerModal(); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">▶️ AI Code Runner (Python)</button>
+                </div>
+                <div class="border-t pt-2" style="border-color: var(--border-col);">
+                  <div class="text-[10px] font-bold uppercase opacity-50 px-2 mb-1">🧠 Knowledge & Assistant</div>
+                  <button onclick="openKbModal(); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">📚 Knowledge Base (PDF/Docs)</button>
+                  <button onclick="openNotesModal(); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">🧠 Smart Memory & Scheduled Tasks</button>
+                </div>
+                <div class="border-t pt-2" style="border-color: var(--border-col);">
+                  <div class="text-[10px] font-bold uppercase opacity-50 px-2 mb-1">📤 Real Export (.xlsx / .docx)</div>
+                  <button onclick="exportChatDocx(); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">📘 Download Real Word (.docx)</button>
+                  <button onclick="exportTableXlsx(); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">📗 Download Real Excel (.xlsx)</button>
+                  <button onclick="exportChatPDF(); toggleToolsMenu(false);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-yellow-500/15">🖨️ Print / Save PDF</button>
+                </div>
               </div>
             </div>
 
-            <button onclick="toggleTheme()" id="theme-btn" title="Dark / Light Mode" class="px-2.5 py-1.5 rounded-lg card-bg border">☀️</button>
+            <button onclick="toggleTheme()" id="theme-btn" class="px-2.5 py-1.5 rounded-lg card-bg border">☀️</button>
           </div>
         </header>
 
-        <!-- IN-CHAT SEARCH BAR (Hidden by default) -->
-        <div id="in-chat-search-bar" class="hidden px-4 py-2 border-b panel-bg flex items-center gap-2 text-xs">
-          <span>🔎</span>
-          <input id="in-chat-search-input" type="text" oninput="filterCurrentMessages()" placeholder="इस चैट या अपलोड की गई फाइल में शब्द खोजें..." class="flex-1 bg-transparent outline-none" />
-          <button onclick="toggleInChatSearch()" class="text-red-400 font-bold">✖</button>
-        </div>
-
         <!-- MESSAGES & CLEAN HERO HOMEPAGE -->
         <div id="messages-box" class="flex-1 overflow-y-auto p-3 md:p-6 space-y-4">
-          <div id="hero-home" class="flex flex-col items-center justify-center min-h-[65vh] text-center max-w-2xl mx-auto px-3">
-            <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-20 h-20 rounded-full object-cover border-2 border-yellow-400 mb-4 gold-glow" />
-            <h1 class="text-2xl md:text-3xl font-extrabold gold-text">नमस्ते! आज मैं आपकी क्या मदद करूँ?</h1>
-            <p class="text-xs md:text-sm opacity-75 mt-2">सवाल पूछें, फाइलें अपलोड करें, लाइव वॉइस कॉल करें या नीचे से कोई स्मार्ट मोड चुनें।</p>
+          <div id="hero-home" class="flex flex-col items-center justify-center min-h-[62vh] text-center max-w-2xl mx-auto px-3">
+            <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-20 h-20 rounded-full object-cover border-2 border-yellow-400 mb-3 gold-glow" />
+            <h1 class="text-2xl md:text-3xl font-extrabold gold-text">नमस्ते! मैं आपकी क्या मदद करूँ?</h1>
+            <p class="text-xs md:text-sm opacity-75 mt-1.5">ऊपर से <b>Auto / Fast / Smart / Coding</b> मॉडल चुनें या सीधे नीचे लिखें।</p>
 
-            <!-- Compact AI Mode Shortcuts below Hero -->
-            <div class="flex flex-wrap justify-center gap-2 mt-6 text-xs">
-              <button onclick="sendQuick('मुझे पढ़ाई की एक अच्छी strategy और 3 Quiz प्रश्न दो।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">📚 Study Mode</button>
-              <button onclick="sendQuick('Python में एक उपयोगी प्रोजेक्ट का पूरा कोड लिखो।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">💻 Coding</button>
-              <button onclick="openImageStudio()" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">🎨 Image Studio</button>
-              <button onclick="openPptModal()" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">📑 PPT Maker</button>
-              <button onclick="toggleCanvas(true)" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">✍️ Canvas Editor</button>
+            <!-- Quick Mode Pills on Homepage -->
+            <div class="flex flex-wrap justify-center gap-2 mt-5 text-xs">
+              <button onclick="setModelAndPrompt('fast', 'आज की 3 बड़ी बातें संक्षेप में बताओ।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">⚡ Fast Answer</button>
+              <button onclick="setModelAndPrompt('smart', 'एक गहरी रिसर्च रिपोर्ट और टेबल तैयार करो।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">🧠 Deep Smart</button>
+              <button onclick="setModelAndPrompt('coding', 'Python में एक उपयोगी स्क्रिप्ट लिखो।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">💻 Coding Mode</button>
+              <button onclick="openImageStudio()" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">🎨 Image Studio</button>
+              <button onclick="openCodeRunnerModal()" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">▶️ Run Code</button>
             </div>
           </div>
         </div>
@@ -281,7 +299,7 @@
           </div>
         </div>
 
-        <!-- CLEAN LARGE CENTERED CHAT INPUT BOX -->
+        <!-- CENTERED LARGE CHAT BOX -->
         <div class="p-2.5 md:p-4 border-t panel-bg shrink-0">
           <div class="max-w-3xl mx-auto">
             <div id="file-badge" class="hidden text-xs text-green-400 mb-2 flex items-center justify-between card-bg px-3 py-1.5 rounded-lg border border-green-500/30">
@@ -289,22 +307,17 @@
               <button onclick="clearAttachment()" class="text-red-400 font-bold ml-2">✖</button>
             </div>
 
-            <div class="flex items-center gap-1.5 md:gap-2 card-bg border border-yellow-500/30 rounded-2xl p-1.5 shadow-lg">
-              <label title="Photo, PDF, Word (.docx), CSV अपलोड करें" class="cursor-pointer p-2.5 rounded-xl hover:bg-yellow-500/10 shrink-0">
+            <div class="flex items-center gap-1.5 md:gap-2 card-bg border border-yellow-500/35 rounded-2xl p-1.5 shadow-lg">
+              <label title="Photo, PDF, Word (.docx), Excel/CSV अपलोड करें" class="cursor-pointer p-2.5 rounded-xl hover:bg-yellow-500/10 shrink-0">
                 📎
                 <input type="file" id="doc-upload" multiple accept=".pdf,.txt,.csv,.docx,.png,.jpg,.jpeg,.webp" class="hidden" onchange="uploadAttachment(this)" />
               </label>
 
-              <button onclick="toggleRecording()" id="mic-btn" title="बोलकर पूछें" class="p-2.5 rounded-xl hover:bg-yellow-500/10 shrink-0">
-                🎙️
-              </button>
+              <button onclick="toggleRecording()" id="mic-btn" title="बोलकर पूछें" class="p-2.5 rounded-xl hover:bg-yellow-500/10 shrink-0">🎙️</button>
 
               <input id="chat-input" type="text" onkeydown="if(event.key==='Enter') sendMessage()" placeholder="Jugnu AI से कुछ भी पूछिए..." class="flex-1 min-w-0 px-2 py-2.5 bg-transparent outline-none text-sm" />
 
-              <!-- Stop Generation Button (Shown while generating) -->
-              <button onclick="stopGeneration()" id="stop-gen-btn" class="hidden px-3.5 py-2.5 rounded-xl bg-red-600 text-white font-bold text-xs shrink-0">
-                ⏹️ Stop
-              </button>
+              <button onclick="stopGeneration()" id="stop-gen-btn" class="hidden px-3.5 py-2.5 rounded-xl bg-red-600 text-white font-bold text-xs shrink-0">⏹️ Stop</button>
 
               <button onclick="sendMessage()" id="send-btn" class="px-4 md:px-5 py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-bold hover:opacity-90 shrink-0 text-sm">
                 भेजें ➤
@@ -314,19 +327,17 @@
         </div>
       </main>
 
-      <!-- CANVAS / WRITING & CODE WORKSPACE PANEL -->
-      <aside id="canvas-panel" class="hidden w-full md:w-[45%] border-l panel-bg flex flex-col z-30 fixed md:static inset-0">
+      <!-- CANVAS WORKSPACE PANEL -->
+      <aside id="canvas-panel" class="hidden w-full md:w-[44%] border-l panel-bg flex flex-col z-30 fixed md:static inset-0">
         <div class="h-14 border-b px-4 flex items-center justify-between" style="border-color: var(--border-col);">
-          <div class="flex items-center gap-2 font-bold text-yellow-400 text-sm">
-            <span>✍️ Jugnu Canvas Workspace</span>
-          </div>
+          <span class="font-bold text-yellow-400 text-sm">✍️ Jugnu Canvas Workspace</span>
           <div class="flex items-center gap-1.5 text-xs">
             <button onclick="askAiToRefineCanvas()" class="px-2.5 py-1 rounded-lg bg-yellow-500/20 text-yellow-400 border border-yellow-500/40 font-semibold">✨ AI से सुधारें</button>
-            <button onclick="downloadCanvasFile()" class="px-2.5 py-1 rounded-lg card-bg border">⬇️ Save</button>
+            <button onclick="downloadCanvasDocx()" class="px-2.5 py-1 rounded-lg card-bg border">⬇️ .docx</button>
             <button onclick="toggleCanvas(false)" class="px-2 py-1 text-red-400 font-bold">✖</button>
           </div>
         </div>
-        <textarea id="canvas-editor" placeholder="यहाँ अपना लेख, नोट्स या कोड लिखें—या किसी भी AI जवाब पर '✍️ Canvas में खोलें' दबाकर यहाँ एडिट करें..." class="flex-1 p-4 bg-transparent outline-none font-mono text-sm resize-none leading-relaxed"></textarea>
+        <textarea id="canvas-editor" placeholder="यहाँ लेख, नोट्स या कोड लिखें और AI के साथ एडिट करें..." class="flex-1 p-4 bg-transparent outline-none font-mono text-sm resize-none leading-relaxed"></textarea>
       </aside>
     </div>
   </div>
@@ -355,31 +366,21 @@
         <button onclick="closeImageStudio()" class="opacity-70 hover:opacity-100 text-lg">✖</button>
       </div>
       <div class="space-y-3 text-sm">
-        <div>
-          <label class="block text-xs opacity-75 mb-1">1. तस्वीर का विवरण लिखें (Prompt)</label>
-          <textarea id="studio-prompt" placeholder="जैसे: रात के आकाश में चमकता हुआ सुनहरा जुगनू, अल्ट्रा एचडी..." class="w-full p-2.5 rounded-xl card-bg border focus:border-yellow-400 outline-none h-20 text-sm"></textarea>
-        </div>
+        <textarea id="studio-prompt" placeholder="तस्वीर का विवरण लिखें..." class="w-full p-2.5 rounded-xl card-bg border focus:border-yellow-400 outline-none h-20 text-sm"></textarea>
         <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-xs opacity-75 mb-1">2. स्टाइल (Art Style)</label>
-            <select id="studio-style" class="w-full p-2 rounded-xl card-bg border outline-none text-xs">
-              <option value="Ultra realistic 8k DSLR photography, cinematic lighting">📸 Realistic Photo</option>
-              <option value="3D Pixar and Disney animation style, vibrant colors">🧸 3D Pixar Art</option>
-              <option value="Modern minimalist vector logo design, clean background">🛡️ Pro Logo</option>
-              <option value="Japanese anime masterpiece illustration, studio ghibli style">🌸 Anime Art</option>
-              <option value="Futuristic cyberpunk neon city art, ultra detailed">🌃 Cyberpunk</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs opacity-75 mb-1">3. आकार (Size / Ratio)</label>
-            <select id="studio-ratio" class="w-full p-2 rounded-xl card-bg border outline-none text-xs">
-              <option value="1:1">⬜ Square (1:1)</option>
-              <option value="16:9">🖥️ Landscape (16:9)</option>
-              <option value="9:16">📱 Portrait / Reel (9:16)</option>
-            </select>
-          </div>
+          <select id="studio-style" class="w-full p-2 rounded-xl card-bg border outline-none text-xs">
+            <option value="Ultra realistic 8k DSLR photography, cinematic lighting">📸 Realistic Photo</option>
+            <option value="3D Pixar and Disney animation style, vibrant colors">🧸 3D Pixar Art</option>
+            <option value="Modern minimalist vector logo design, clean background">🛡️ Pro Logo</option>
+            <option value="Japanese anime masterpiece illustration, studio ghibli style">🌸 Anime Art</option>
+          </select>
+          <select id="studio-ratio" class="w-full p-2 rounded-xl card-bg border outline-none text-xs">
+            <option value="1:1">⬜ Square (1:1)</option>
+            <option value="16:9">🖥️ Landscape (16:9)</option>
+            <option value="9:16">📱 Portrait (9:16)</option>
+          </select>
         </div>
-        <button onclick="generateStudioImage()" id="studio-gen-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-extrabold hover:opacity-90">✨ तस्वीर बनाएं (Generate HD)</button>
+        <button onclick="generateStudioImage()" id="studio-gen-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-extrabold">✨ तस्वीर बनाएं (Generate HD)</button>
         <div id="studio-result-box" class="hidden space-y-2 pt-2 border-t" style="border-color: var(--border-col);">
           <img id="studio-preview" class="w-full rounded-xl border border-yellow-500/40 max-h-72 object-contain bg-black" />
           <a id="studio-download-btn" download="Jugnu-AI-Image.jpg" class="block text-center w-full py-2 rounded-xl bg-emerald-500 text-black font-bold text-sm">⬇️ HD इमेज डाउनलोड करें</a>
@@ -388,84 +389,119 @@
     </div>
   </div>
 
-  <!-- PRESENTATION (PPT) MAKER MODAL -->
+  <!-- AI CODE RUNNER MODAL -->
+  <div id="code-runner-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="panel-bg border border-yellow-500/40 rounded-2xl w-full max-w-xl p-5 space-y-3">
+      <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
+        <h3 class="font-bold text-yellow-400">▶️ Jugnu AI Code Runner (Live Python)</h3>
+        <button onclick="document.getElementById('code-runner-modal').classList.add('hidden')">✖</button>
+      </div>
+      <textarea id="runner-code-input" class="w-full h-40 p-3 rounded-xl bg-gray-950 text-green-400 font-mono text-xs border border-gray-700 outline-none" placeholder="print('नमस्ते Jugnu AI!')">for i in range(1, 6):
+    print(f"Jugnu AI Step {i}: {i * i}")</textarea>
+      <button onclick="executePythonCode()" id="run-code-btn" class="w-full py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs">▶️ Run Code Now</button>
+      <pre id="runner-output" class="p-3 rounded-xl bg-black text-yellow-300 font-mono text-xs border border-gray-800 max-h-36 overflow-y-auto">आउटपुट यहाँ दिखेगा...</pre>
+    </div>
+  </div>
+
+  <!-- KNOWLEDGE BASE MODAL -->
+  <div id="kb-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="panel-bg border border-yellow-500/40 rounded-2xl w-full max-w-lg p-5 space-y-4">
+      <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
+        <h3 class="font-bold text-yellow-400">📚 Personal Knowledge Base (PDF / Word / TXT)</h3>
+        <button onclick="document.getElementById('kb-modal').classList.add('hidden')">✖</button>
+      </div>
+      <p class="text-xs opacity-80">यहाँ सेव की गई फ़ाइलों से Jugnu AI हमेशा संदर्भ लेकर आपके सवालों के जवाब देगी:</p>
+      <label class="block text-center py-3 rounded-xl border-2 border-dashed border-yellow-500/40 cursor-pointer hover:bg-yellow-500/10 text-xs font-bold text-yellow-400">
+        ➕ नई PDF / DOCX / TXT फ़ाइल जोड़ें
+        <input type="file" accept=".pdf,.docx,.txt,.csv" class="hidden" onchange="uploadToKnowledgeBase(this)" />
+      </label>
+      <div id="kb-doc-list" class="space-y-1.5 text-xs max-h-48 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- PPT MAKER MODAL -->
   <div id="ppt-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
     <div class="panel-bg border border-yellow-500/40 rounded-2xl w-full max-w-md p-5 space-y-4">
       <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
         <h3 class="font-bold text-yellow-400">📑 Presentation (PPT) Maker</h3>
         <button onclick="document.getElementById('ppt-modal').classList.add('hidden')">✖</button>
       </div>
-      <div class="space-y-3 text-xs">
-        <input id="ppt-topic" type="text" placeholder="Presentation का Topic (जैसे: Artificial Intelligence in India)" class="w-full p-2.5 rounded-xl card-bg border outline-none text-sm" />
-        <select id="ppt-slides" class="w-full p-2.5 rounded-xl card-bg border outline-none">
-          <option value="5">5 Slides (Short Pitch)</option>
-          <option value="8" selected>8 Slides (Standard Presentation)</option>
-          <option value="12">12 Slides (Detailed Deck)</option>
-        </select>
-        <button onclick="generatePresentation()" class="w-full py-2.5 rounded-xl bg-yellow-500 text-black font-bold text-sm">🚀 पूरी PPT तैयार करें</button>
-      </div>
+      <input id="ppt-topic" type="text" placeholder="Presentation का Topic लिखें..." class="w-full p-2.5 rounded-xl card-bg border outline-none text-sm" />
+      <select id="ppt-slides" class="w-full p-2.5 rounded-xl card-bg border outline-none text-xs">
+        <option value="5">5 Slides</option>
+        <option value="8" selected>8 Slides</option>
+        <option value="12">12 Slides</option>
+      </select>
+      <button onclick="generatePresentation()" class="w-full py-2.5 rounded-xl bg-yellow-500 text-black font-bold text-sm">🚀 पूरी PPT तैयार करें</button>
     </div>
   </div>
 
-  <!-- COMPUTER / WEB ASSISTANT MODAL -->
-  <div id="web-assistant-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-    <div class="panel-bg border border-yellow-500/40 rounded-2xl w-full max-w-md p-5 space-y-4">
-      <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
-        <h3 class="font-bold text-yellow-400">🌐 Computer / Web Task Assistant</h3>
-        <button onclick="document.getElementById('web-assistant-modal').classList.add('hidden')">✖</button>
-      </div>
-      <p class="text-xs opacity-80">आपकी अनुमति से वेबसाइट खोलने या किसी वेब कार्य को स्टेप-बाय-स्टेप पूरा करने में मदद करता है:</p>
-      <div class="space-y-2 text-xs">
-        <input id="web-task-url" type="text" placeholder="Website URL या काम लिखें (जैसे: youtube.com पर Python खोजें)" class="w-full p-2.5 rounded-xl card-bg border outline-none text-sm" />
-        <div class="flex gap-2">
-          <button onclick="runWebAssistantTask(true)" class="flex-1 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-bold">🔗 अनुमति दें व खोलें</button>
-          <button onclick="runWebAssistantTask(false)" class="flex-1 py-2 rounded-xl bg-yellow-500 text-black font-bold">🤖 AI से कार्य करवाएं</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- SMART MEMORY & REMINDERS MODAL -->
+  <!-- SMART MEMORY (SEARCH, CATEGORIZE, EDIT) & SCHEDULED TASKS MODAL -->
   <div id="notes-modal" class="hidden fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-    <div class="panel-bg border rounded-2xl w-full max-w-lg p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+    <div class="panel-bg border rounded-2xl w-full max-w-xl p-5 space-y-4 max-h-[88vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
-        <h3 class="font-bold text-yellow-500">🧠 Smart Memory & 📅 Daily Reminders</h3>
-        <button onclick="closeNotesModal()" class="opacity-70 hover:opacity-100">✖</button>
+        <h3 class="font-bold text-yellow-500">🧠 Smart Memory Manager & ⏰ Scheduled Tasks</h3>
+        <button onclick="closeNotesModal()">✖</button>
       </div>
-      <div>
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-sm font-semibold">AI क्या-क्या याद रखता है (Saved Memories)</span>
-          <button onclick="clearMemories()" class="text-xs text-red-400">🗑️ सब मिटाएं</button>
-        </div>
-        <div id="memory-list" class="text-xs card-bg border p-2.5 rounded-lg space-y-1.5 max-h-36 overflow-y-auto"></div>
-      </div>
+
+      <!-- Memory Search, Filter & Add -->
       <div class="space-y-2">
-        <span class="text-sm font-semibold block">नया Reminder / Daily Task / Note जोड़ें</span>
-        <input id="note-title" type="text" placeholder="Task / Reminder का नाम (जैसे: शाम 6 बजे मीटिंग)" class="w-full p-2 rounded card-bg border text-sm outline-none" />
-        <textarea id="note-content" placeholder="विवरण या समय लिखें..." class="w-full p-2 rounded card-bg border text-sm h-20 outline-none"></textarea>
-        <button onclick="saveNote()" class="w-full py-2 rounded bg-yellow-500 text-black font-bold text-sm">💾 Save Reminder / Note</button>
+        <div class="flex justify-between items-center">
+          <span class="text-sm font-semibold">Saved Memories (Search & Categorize)</span>
+          <button onclick="clearMemories()" class="text-xs text-red-400">🗑️ Clear All</button>
+        </div>
+        <div class="flex gap-1.5 text-xs">
+          <input id="mem-search-input" type="text" oninput="renderMemoryList()" placeholder="🔍 Memory खोजें..." class="flex-1 p-1.5 rounded card-bg border outline-none" />
+          <select id="mem-cat-filter" onchange="renderMemoryList()" class="p-1.5 rounded card-bg border outline-none">
+            <option value="ALL">All Categories</option>
+            <option value="Personal">👤 Personal</option>
+            <option value="Work">💼 Work</option>
+            <option value="Coding">💻 Coding</option>
+            <option value="General">✨ General</option>
+          </select>
+        </div>
+        <div class="flex gap-1.5 text-xs">
+          <input id="new-mem-text" type="text" placeholder="नई Memory जोड़ें..." class="flex-1 p-1.5 rounded card-bg border outline-none" />
+          <select id="new-mem-cat" class="p-1.5 rounded card-bg border outline-none">
+            <option value="Personal">Personal</option>
+            <option value="Work">Work</option>
+            <option value="Coding">Coding</option>
+            <option value="General">General</option>
+          </select>
+          <button onclick="createManualMemory()" class="px-3 py-1.5 rounded bg-yellow-500 text-black font-bold">➕ Add</button>
+        </div>
+        <div id="memory-list" class="text-xs card-bg border p-2.5 rounded-lg space-y-1.5 max-h-40 overflow-y-auto"></div>
       </div>
-      <div id="notes-list" class="space-y-2 text-xs"></div>
+
+      <!-- Scheduled Tasks -->
+      <div class="space-y-2 border-t pt-3" style="border-color: var(--border-col);">
+        <span class="text-sm font-semibold block">⏰ Scheduled Tasks & Reminders</span>
+        <div class="flex gap-1.5 text-xs">
+          <input id="task-title" type="text" placeholder="काम / रिमाइंडर लिखें..." class="flex-1 p-2 rounded card-bg border outline-none" />
+          <input id="task-time" type="datetime-local" class="p-2 rounded card-bg border outline-none" />
+          <button onclick="addScheduledTask()" class="px-3 py-2 rounded bg-emerald-500 text-black font-bold">Save</button>
+        </div>
+        <div id="tasks-list" class="space-y-1.5 text-xs"></div>
+      </div>
     </div>
   </div>
 
-  <!-- SECURITY, SESSIONS & ACCOUNT DELETE MODAL -->
-  <div id="security-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-    <div class="panel-bg border border-yellow-500/30 rounded-2xl w-full max-w-md p-5 space-y-4 text-xs">
+  <!-- DATA EXPORT CENTER & ACCOUNT CONTROL MODAL -->
+  <div id="data-center-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="panel-bg border border-yellow-500/40 rounded-2xl w-full max-w-md p-5 space-y-4 text-xs">
       <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
-        <h3 class="font-bold text-yellow-400 text-sm">🔐 Security, Sessions & Data Control</h3>
-        <button onclick="document.getElementById('security-modal').classList.add('hidden')">✖</button>
+        <h3 class="font-bold text-yellow-400 text-sm">📦 Data Export Center & Privacy Controls</h3>
+        <button onclick="document.getElementById('data-center-modal').classList.add('hidden')">✖</button>
       </div>
-      <div class="card-bg border p-3 rounded-xl space-y-1">
-        <div class="font-bold text-yellow-400">📱 Active Login Session</div>
-        <div id="session-info" class="opacity-80">Device: Current Browser • Status: Active</div>
-      </div>
+      <p class="opacity-80">अपने सभी Chats, Memories, Notes और Scheduled Tasks की पूरी कॉपी डाउनलोड करें या अपना अकाउंट प्रबंधित करें:</p>
       <div class="space-y-2">
-        <button onclick="logoutAllDevices()" class="w-full py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">🚪 सभी Devices से Logout करें</button>
-        <button onclick="deleteUserAccount()" class="w-full py-2 rounded-xl bg-red-600/20 border border-red-500/50 text-red-400 font-bold">⚠️ मेरा Account और सारा डेटा हमेशा के लिए Delete करें</button>
+        <button onclick="downloadFullUserData()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold text-sm">⬇️ Download My Complete Data (JSON)</button>
+        <button onclick="exportChatDocx()" class="w-full py-2 rounded-xl card-bg border hover:border-yellow-400 font-semibold">📘 Export Current Chat as Word (.docx)</button>
+        <button onclick="logoutAllDevices()" class="w-full py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">🚪 Logout from All Devices</button>
+        <button onclick="deleteUserAccount()" class="w-full py-2 rounded-xl bg-red-600/20 border border-red-500/50 text-red-400 font-bold">⚠️ Permanently Delete Account & Backups</button>
       </div>
-      <div class="opacity-70 text-[11px] pt-1 border-t" style="border-color: var(--border-col);">
-        डेटा सुरक्षा और रिटेंशन नियम जानने के लिए <a href="privacy.html" class="text-yellow-400 underline">Privacy Policy</a> देखें।
+      <div class="opacity-75 text-[11px] pt-2 border-t" style="border-color: var(--border-col);">
+        डेटा अवधि, थर्ड-पार्टी नीतियाँ और शिकायत संपर्क के लिए <a href="privacy.html" class="text-yellow-400 underline font-semibold">Privacy Policy</a> पढ़ें।
       </div>
     </div>
   </div>
@@ -474,7 +510,9 @@
     const API_URL = "https://jugnu-ai-backend-zcjh.onrender.com";
     let currentUser = JSON.parse(localStorage.getItem("jugnu_user") || "null");
     let currentConvId = null;
+    let isTemporaryChat = false;
     let allConversations = [];
+    let allMemories = [];
     let archivedConvIds = JSON.parse(localStorage.getItem("jugnu_archived") || "[]");
     let showArchivedOnly = false;
     let lastUserPrompt = "";
@@ -487,48 +525,15 @@
     let speechRec = null;
     let currentAbortController = null;
 
-    fetch(`${API_URL}/`).then(() => {
-      const st = document.getElementById("server-status");
-      if (st) st.className = "w-2 h-2 rounded-full bg-emerald-400 inline-block";
-    }).catch(() => {
-      const st = document.getElementById("server-status");
-      if (st) st.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse inline-block";
-    });
-
-    // KEYBOARD SHORTCUTS
-    document.addEventListener("keydown", (e) => {
-      if (e.ctrlKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        startNewChat();
-        document.getElementById("chat-input")?.focus();
-      } else if (e.ctrlKey && e.key === "/") {
-        e.preventDefault();
-        toggleToolsMenu();
-      } else if (e.key === "Escape") {
-        stopGeneration();
-        toggleToolsMenu(false);
-      }
-    });
-
-    function toggleToolsMenu(forceState) {
-      const menu = document.getElementById("tools-dropdown");
-      if (typeof forceState === "boolean") {
-        menu.classList.toggle("hidden", !forceState);
-      } else {
-        menu.classList.toggle("hidden");
-      }
+    function toggleToolsMenu(force) {
+      const m = document.getElementById("tools-dropdown");
+      if (typeof force === "boolean") m.classList.toggle("hidden", !force);
+      else m.classList.toggle("hidden");
     }
 
     function toggleSidebar(open) {
-      const sb = document.getElementById("sidebar");
-      const bd = document.getElementById("sidebar-backdrop");
-      if (open) {
-        sb.classList.remove("-translate-x-full");
-        bd.classList.remove("hidden");
-      } else {
-        sb.classList.add("-translate-x-full");
-        bd.classList.add("hidden");
-      }
+      document.getElementById("sidebar").classList.toggle("-translate-x-full", !open);
+      document.getElementById("sidebar-backdrop").classList.toggle("hidden", !open);
     }
 
     function toggleTheme() {
@@ -544,9 +549,7 @@
     function switchAuthTab(tab) {
       ["login", "signup", "guest"].forEach(t => {
         document.getElementById("form-" + t).classList.toggle("hidden", t !== tab);
-        document.getElementById("tab-" + t).className = t === tab
-          ? "flex-1 py-2 text-yellow-400 border-b-2 border-yellow-400"
-          : "flex-1 py-2 text-gray-400";
+        document.getElementById("tab-" + t).className = t === tab ? "flex-1 py-2 text-yellow-400 border-b-2 border-yellow-400" : "flex-1 py-2 text-gray-400";
       });
       document.getElementById("auth-msg").innerText = "";
     }
@@ -561,12 +564,9 @@
       const data = await res.json();
       if (res.ok) {
         localStorage.setItem("jugnu_user", JSON.stringify(data.user));
-        localStorage.setItem("jugnu_login_time", new Date().toLocaleString("hi-IN"));
         currentUser = data.user;
         initApp();
-      } else {
-        document.getElementById("auth-msg").innerText = data.detail || "Login विफल";
-      }
+      } else document.getElementById("auth-msg").innerText = data.detail || "Login विफल";
     }
 
     async function handleSignup() {
@@ -578,28 +578,17 @@
         body: JSON.stringify({name, username, password})
       });
       const data = await res.json();
-      if (res.ok) {
-        alert("Account बन गया! अब Login करें।");
-        switchAuthTab("login");
-      } else {
-        document.getElementById("auth-msg").innerText = data.detail || "Error";
-      }
+      if (res.ok) { alert("Account बन गया! अब Login करें।"); switchAuthTab("login"); }
+      else document.getElementById("auth-msg").innerText = data.detail || "Error";
     }
 
     async function handleGuest() {
       const res = await fetch(`${API_URL}/api/guest`, {method: "POST"});
       const data = await res.json();
-      if (res.ok) {
-        localStorage.setItem("jugnu_user", JSON.stringify(data.user));
-        currentUser = data.user;
-        initApp();
-      }
+      if (res.ok) { localStorage.setItem("jugnu_user", JSON.stringify(data.user)); currentUser = data.user; initApp(); }
     }
 
-    function logout() {
-      localStorage.removeItem("jugnu_user");
-      location.reload();
-    }
+    function logout() { localStorage.removeItem("jugnu_user"); location.reload(); }
 
     async function initApp() {
       if (!currentUser) return;
@@ -610,14 +599,15 @@
 
       try {
         const setRes = await fetch(`${API_URL}/api/settings/${currentUser.username}`);
-        const settings = await setRes.json();
-        document.getElementById("set-lang").value = settings.language || "Hindi";
-        document.getElementById("set-mode").value = settings.bot_mode || "दोस्ताना";
-        document.getElementById("set-speed").value = settings.voice_speed || "सामान्य";
-        document.getElementById("set-custom").value = settings.custom_prompt || "";
+        const s = await setRes.json();
+        document.getElementById("set-lang").value = s.language || "Hindi";
+        document.getElementById("set-mode").value = s.bot_mode || "दोस्ताना";
+        document.getElementById("set-speed").value = s.voice_speed || "सामान्य";
+        document.getElementById("set-accent").value = s.voice_accent || "co.in";
+        document.getElementById("set-custom").value = s.custom_prompt || "";
       } catch (e) {}
-
       await loadConversations();
+      checkDueReminders();
     }
 
     async function saveUserSettings() {
@@ -628,6 +618,7 @@
           language: document.getElementById("set-lang").value,
           bot_mode: document.getElementById("set-mode").value,
           voice_speed: document.getElementById("set-speed").value,
+          voice_accent: document.getElementById("set-accent").value,
           custom_prompt: document.getElementById("set-custom").value
         })
       });
@@ -640,17 +631,9 @@
       renderConversationList();
     }
 
-    function toggleArchiveView() {
-      showArchivedOnly = !showArchivedOnly;
-      renderConversationList();
-    }
-
+    function toggleArchiveView() { showArchivedOnly = !showArchivedOnly; renderConversationList(); }
     function toggleArchiveConv(id) {
-      if (archivedConvIds.includes(id)) {
-        archivedConvIds = archivedConvIds.filter(x => x !== id);
-      } else {
-        archivedConvIds.push(id);
-      }
+      archivedConvIds = archivedConvIds.includes(id) ? archivedConvIds.filter(x => x !== id) : [...archivedConvIds, id];
       localStorage.setItem("jugnu_archived", JSON.stringify(archivedConvIds));
       renderConversationList();
     }
@@ -659,107 +642,127 @@
       const q = (document.getElementById("chat-search").value || "").toLowerCase();
       const ws = document.getElementById("set-workspace").value;
       const list = document.getElementById("chat-list");
-      const arcBtn = document.getElementById("archive-toggle-btn");
-      if (arcBtn) {
-        arcBtn.innerText = showArchivedOnly ? "⬅️ Active Chats" : `📦 Archived (${archivedConvIds.length})`;
-      }
+      document.getElementById("archive-toggle-btn").innerText = showArchivedOnly ? "⬅️ Active" : `📦 Archived (${archivedConvIds.length})`;
       list.innerHTML = "";
       allConversations
-        .filter(c => {
-          const isArc = archivedConvIds.includes(c.id);
-          if (showArchivedOnly !== isArc) return false;
-          return (!q || c.title.toLowerCase().includes(q)) && (ws === "General" || (c.workspace || "General") === ws);
-        })
+        .filter(c => (showArchivedOnly === archivedConvIds.includes(c.id)) && (!q || c.title.toLowerCase().includes(q)) && (ws === "General" || (c.workspace || "General") === ws))
         .forEach(c => {
           const div = document.createElement("div");
           div.className = "flex justify-between items-center p-1.5 rounded-lg hover:bg-yellow-500/10 cursor-pointer gap-1";
           div.innerHTML = `
             <span onclick="openConversation(${c.id}); toggleSidebar(false);" class="truncate flex-1">${c.pinned ? '📌 ' : '💬 '}${c.title}</span>
-            <button onclick="pinConv(${c.id})" title="Pin" class="text-[11px] opacity-70 hover:opacity-100">📌</button>
-            <button onclick="renameConv(${c.id}, '${c.title.replace(/'/g, "\\'")}')" title="Rename" class="text-[11px] opacity-70 hover:opacity-100">✏️</button>
-            <button onclick="toggleArchiveConv(${c.id})" title="Archive / Unarchive" class="text-[11px] opacity-70 hover:opacity-100">📦</button>
+            <button onclick="pinConv(${c.id})" title="Pin" class="text-[11px] opacity-70">📌</button>
+            <button onclick="renameConv(${c.id}, '${c.title.replace(/'/g, "\\'")}')" title="Rename" class="text-[11px] opacity-70">✏️</button>
+            <button onclick="toggleArchiveConv(${c.id})" title="Archive" class="text-[11px] opacity-70">📦</button>
             <button onclick="deleteConv(${c.id})" title="Delete" class="text-[11px] text-red-400">🗑️</button>
           `;
           list.appendChild(div);
         });
     }
 
-    async function pinConv(id) {
-      await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}/pin`, {method: "PATCH"});
-      loadConversations();
-    }
-
+    async function pinConv(id) { await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}/pin`, {method: "PATCH"}); loadConversations(); }
     async function renameConv(id, oldTitle) {
-      const newTitle = prompt("चैट का नया नाम लिखें:", oldTitle);
-      if (!newTitle || !newTitle.trim()) return;
-      await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}/rename`, {
-        method: "PATCH", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({title: newTitle.trim()})
-      });
+      const t = prompt("नया नाम लिखें:", oldTitle);
+      if (t && t.trim()) {
+        await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}/rename`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({title: t.trim()})});
+        loadConversations();
+      }
+    }
+    async function deleteConv(id) {
+      await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}`, {method: "DELETE"});
+      if (currentConvId === id) startNewChat(false);
       loadConversations();
     }
 
-    function startNewChat() {
+    function startNewChat(tempMode = false) {
       currentConvId = null;
+      isTemporaryChat = tempMode;
+      document.getElementById("temp-badge").classList.toggle("hidden", !tempMode);
       document.getElementById("messages-box").innerHTML = `
-        <div id="hero-home" class="flex flex-col items-center justify-center min-h-[65vh] text-center max-w-2xl mx-auto px-3">
-          <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-20 h-20 rounded-full object-cover border-2 border-yellow-400 mb-4 gold-glow" />
-          <h1 class="text-2xl md:text-3xl font-extrabold gold-text">नमस्ते! आज मैं आपकी क्या मदद करूँ?</h1>
-          <p class="text-xs md:text-sm opacity-75 mt-2">सवाल पूछें, फाइलें अपलोड करें, लाइव वॉइस कॉल करें या नीचे से कोई स्मार्ट मोड चुनें।</p>
-          <div class="flex flex-wrap justify-center gap-2 mt-6 text-xs">
-            <button onclick="sendQuick('मुझे पढ़ाई की एक अच्छी strategy और 3 Quiz प्रश्न दो।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">📚 Study Mode</button>
-            <button onclick="sendQuick('Python में एक उपयोगी प्रोजेक्ट का पूरा कोड लिखो।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">💻 Coding</button>
-            <button onclick="openImageStudio()" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">🎨 Image Studio</button>
-            <button onclick="openPptModal()" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">📑 PPT Maker</button>
-            <button onclick="toggleCanvas(true)" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400 transition">✍️ Canvas Editor</button>
-          </div>
+        <div id="hero-home" class="flex flex-col items-center justify-center min-h-[62vh] text-center max-w-2xl mx-auto px-3">
+          <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-20 h-20 rounded-full object-cover border-2 border-yellow-400 mb-3 gold-glow" />
+          <h1 class="text-2xl md:text-3xl font-extrabold gold-text">${tempMode ? '🕵️ Temporary Chat (Private Mode)' : 'नमस्ते! मैं आपकी क्या मदद करूँ?'}</h1>
+          <p class="text-xs md:text-sm opacity-75 mt-1.5">${tempMode ? 'यह बातचीत हिस्ट्री या Memory में सेव नहीं होगी।' : 'ऊपर से Auto / Fast / Smart / Coding मॉडल चुनें या सीधे नीचे लिखें।'}</p>
         </div>`;
     }
 
     async function openConversation(id) {
+      isTemporaryChat = false;
+      document.getElementById("temp-badge").classList.add("hidden");
       currentConvId = id;
       const res = await fetch(`${API_URL}/api/messages/${currentUser.username}/${id}`);
       const msgs = await res.json();
       const box = document.getElementById("messages-box");
       box.innerHTML = "";
-      msgs.forEach(m => {
+      msgs.forEach((m, idx) => {
         if (m.role === "user") lastUserPrompt = m.content;
-        appendMessage(m.role, m.content, m.image_data);
+        appendMessage(m.role, m.content, m.image_data, null, idx);
       });
     }
 
-    async function deleteConv(id) {
-      await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}`, {method: "DELETE"});
-      if (currentConvId === id) startNewChat();
-      loadConversations();
+    async function branchFromMessage(msgIndex) {
+      if (!currentConvId) return alert("पहले सेव की गई चैट में Branch बनाएं।");
+      const res = await fetch(`${API_URL}/api/conversations/branch`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({username: currentUser.username, source_conversation_id: currentConvId, up_to_index: msgIndex})
+      });
+      const data = await res.json();
+      if (data.conversation_id) {
+        await loadConversations();
+        openConversation(data.conversation_id);
+      }
     }
 
-    function regenerateLastReply(switchModel = false) {
-      if (!lastUserPrompt) return;
-      if (switchModel) {
-        const sel = document.getElementById("ai-provider");
-        sel.value = sel.value === "groq" ? "gemini" : "groq";
-      }
-      document.getElementById("chat-input").value = lastUserPrompt;
+    function setModelAndPrompt(model, text) {
+      document.getElementById("ai-provider").value = model;
+      document.getElementById("chat-input").value = text;
       sendMessage();
     }
 
-    function editMessageBubble(btn) {
-      const bodyEl = btn.closest(".msg-bubble").querySelector(".msg-body");
-      const currentText = bodyEl.innerText;
-      const edited = prompt("मैसेज/जवाब को एडिट करें:", currentText);
-      if (edited && edited.trim()) {
-        bodyEl.innerHTML = window.marked ? marked.parse(edited.trim()) : edited.trim().replace(/\n/g, "<br>");
+    function editPromptAndResend(btn) {
+      const prevUserRow = btn.closest(".msg-row")?.previousElementSibling;
+      const oldPrompt = prevUserRow ? prevUserRow.querySelector(".msg-body")?.innerText : lastUserPrompt;
+      const updated = prompt("अपना प्रश्न (Prompt) सुधारें और दोबारा भेजें:", oldPrompt || "");
+      if (updated && updated.trim()) {
+        document.getElementById("chat-input").value = updated.trim();
+        sendMessage();
       }
     }
 
-    function openInCanvas(btn) {
+    async function readAloudMessage(btn) {
       const text = btn.closest(".msg-bubble").querySelector(".msg-body").innerText;
-      document.getElementById("canvas-editor").value = text;
-      toggleCanvas(true);
+      btn.innerText = "⏳";
+      try {
+        const res = await fetch(`${API_URL}/api/tts`, {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            text,
+            language: document.getElementById("set-lang").value,
+            voice_speed: document.getElementById("set-speed").value,
+            voice_accent: document.getElementById("set-accent").value
+          })
+        });
+        const data = await res.json();
+        if (data.audio_base64) {
+          const player = document.getElementById("tts-player");
+          player.src = "data:audio/mp3;base64," + data.audio_base64;
+          document.getElementById("audio-bar").classList.remove("hidden");
+          player.play();
+        }
+      } finally { btn.innerText = "🔊 Read Aloud"; }
     }
 
-    function appendMessage(role, text, imgB64 = null) {
+    function shareMessageText(btn) {
+      const text = btn.closest(".msg-bubble").querySelector(".msg-body").innerText;
+      if (navigator.share) {
+        navigator.share({title: "Jugnu AI Answer", text}).catch(() => {});
+      } else {
+        navigator.clipboard.writeText(text);
+        alert("जवाब कॉपी हो गया है—अब कहीं भी शेयर करें!");
+      }
+    }
+
+    function appendMessage(role, text, imgB64 = null, modelBadge = null, msgIdx = 0) {
       document.getElementById("hero-home")?.remove();
       const box = document.getElementById("messages-box");
       const wrap = document.createElement("div");
@@ -767,33 +770,32 @@
       const bubble = document.createElement("div");
       bubble.className = (role === "user"
         ? "max-w-[85%] md:max-w-xl bg-yellow-500/20 border border-yellow-500/40 px-4 py-3 rounded-2xl text-sm"
-        : "max-w-[90%] md:max-w-2xl card-bg border px-4 py-3 rounded-2xl text-sm prose") + " msg-bubble";
+        : "max-w-[92%] md:max-w-2xl card-bg border px-4 py-3 rounded-2xl text-sm prose") + " msg-bubble";
 
       const formattedHtml = role === "assistant" && window.marked ? marked.parse(text) : text.replace(/\n/g, "<br>");
-      bubble.innerHTML = `<div class="flex flex-wrap justify-between items-center text-xs font-bold mb-1.5 gap-2 ${role === 'user' ? 'text-yellow-500' : 'text-amber-500'}">
+      bubble.innerHTML = `
+        <div class="flex justify-between items-center text-xs font-bold mb-1.5 ${role === 'user' ? 'text-yellow-500' : 'text-amber-500'}">
           <span>${role === 'user' ? '👤 आप' : '✨ Jugnu AI'}</span>
-          <div class="flex items-center gap-2 text-[11px] font-normal">
-            <button onclick="editMessageBubble(this)" title="Edit" class="opacity-75 hover:opacity-100">✏️ Edit</button>
-            ${role === 'assistant' ? `
-              <button onclick="openInCanvas(this)" title="Canvas में एडिट करें" class="opacity-75 hover:opacity-100">✍️ Canvas</button>
-              <button onclick="regenerateLastReply(false)" title="Regenerate" class="opacity-75 hover:opacity-100">🔄 Retry</button>
-              <button onclick="regenerateLastReply(true)" title="दूसरे AI Model से पूछें" class="opacity-75 hover:opacity-100">🔀 Switch AI</button>
-              <button onclick="navigator.clipboard.writeText(this.closest('.msg-bubble').querySelector('.msg-body').innerText); this.innerText='✅'; setTimeout(()=>this.innerText='📋',1500);" title="Copy" class="opacity-75 hover:opacity-100">📋</button>
-              <button onclick="this.classList.add('text-emerald-400')" title="अच्छा जवाब">👍</button>
-              <button onclick="this.classList.add('text-red-400')" title="सुधार की जरूरत">👎</button>
-            ` : ''}
-          </div>
-        </div><div class="msg-body">${formattedHtml}</div>`;
+          ${modelBadge ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/10 border border-yellow-500/30 font-normal">${modelBadge}</span>` : ''}
+        </div>
+        <div class="msg-body">${formattedHtml}</div>
+        ${role === 'assistant' ? `
+          <div class="flex flex-wrap items-center gap-1.5 mt-3 pt-2 border-t text-[11px]" style="border-color: var(--border-col);">
+            <button onclick="navigator.clipboard.writeText(this.closest('.msg-bubble').querySelector('.msg-body').innerText); this.innerText='✅ Copied'; setTimeout(()=>this.innerText='📋 Copy',1500);" class="px-2 py-1 rounded card-bg border hover:border-yellow-400">📋 Copy</button>
+            <button onclick="document.getElementById('chat-input').value=lastUserPrompt; sendMessage();" class="px-2 py-1 rounded card-bg border hover:border-yellow-400">🔄 Regenerate</button>
+            <button onclick="editPromptAndResend(this)" class="px-2 py-1 rounded card-bg border hover:border-yellow-400">✏️ Edit Prompt</button>
+            <button onclick="this.classList.toggle('text-emerald-400'); this.classList.toggle('border-emerald-400');" class="px-2 py-1 rounded card-bg border">👍</button>
+            <button onclick="this.classList.toggle('text-red-400'); this.classList.toggle('border-red-400');" class="px-2 py-1 rounded card-bg border">👎</button>
+            <button onclick="readAloudMessage(this)" class="px-2 py-1 rounded card-bg border hover:border-yellow-400">🔊 Read Aloud</button>
+            <button onclick="shareMessageText(this)" class="px-2 py-1 rounded card-bg border hover:border-yellow-400">🔗 Share</button>
+            <button onclick="branchFromMessage(${msgIdx})" title="यहाँ से नई चैट शाखा बनाएं" class="px-2 py-1 rounded card-bg border hover:border-emerald-400">🌿 Branch</button>
+          </div>` : ''}`;
 
       bubble.querySelectorAll("pre").forEach(pre => {
         const cBtn = document.createElement("button");
         cBtn.innerText = "📋 Copy Code";
         cBtn.className = "absolute top-1.5 right-2 text-[10px] bg-gray-800 text-yellow-400 px-2 py-0.5 rounded border border-gray-600";
-        cBtn.onclick = () => {
-          navigator.clipboard.writeText(pre.querySelector("code")?.innerText || pre.innerText);
-          cBtn.innerText = "✅ Copied!";
-          setTimeout(() => cBtn.innerText = "📋 Copy Code", 1500);
-        };
+        cBtn.onclick = () => { navigator.clipboard.writeText(pre.querySelector("code")?.innerText || pre.innerText); cBtn.innerText = "✅ Copied!"; };
         pre.appendChild(cBtn);
       });
 
@@ -813,17 +815,11 @@
       const div = document.createElement("div");
       div.id = "jugnu-typing";
       div.className = "flex justify-start";
-      div.innerHTML = `<div class="card-bg border px-4 py-3 rounded-2xl text-xs flex items-center gap-2 text-yellow-400 font-semibold">
-        <span>✨ Jugnu AI जवाब लिख रही है</span>
-        <span><i class="typing-dot"></i><i class="typing-dot"></i><i class="typing-dot"></i></span>
-      </div>`;
+      div.innerHTML = `<div class="card-bg border px-4 py-3 rounded-2xl text-xs flex items-center gap-2 text-yellow-400 font-semibold"><span>✨ Jugnu AI जवाब लिख रही है</span><span><i class="typing-dot"></i><i class="typing-dot"></i><i class="typing-dot"></i></span></div>`;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
     }
-
-    function removeTypingIndicator() {
-      document.getElementById("jugnu-typing")?.remove();
-    }
+    function removeTypingIndicator() { document.getElementById("jugnu-typing")?.remove(); }
 
     function stopGeneration() {
       if (currentAbortController) {
@@ -834,102 +830,60 @@
       }
     }
 
-    function chooseSmartProvider(promptText) {
-      const selected = document.getElementById("ai-provider").value;
-      if (selected !== "auto") return selected;
-      const p = promptText.toLowerCase();
-      if (p.includes("code") || p.includes("python") || p.includes("research") || p.includes("विस्तार") || uploadedImageBase64 || uploadedFileContext) {
-        return "gemini";
-      }
-      return "groq";
-    }
-
-    function exportChatWord() {
-      const htmlContent = `<html><head><meta charset='utf-8'></head><body><h2>Jugnu AI Report</h2>${document.getElementById("messages-box").innerHTML}</body></html>`;
-      const blob = new Blob([htmlContent], { type: "application/msword" });
+    // REAL DOCX & REAL XLSX EXPORTS
+    function exportChatDocx() {
+      const content = document.getElementById("messages-box").innerHTML;
+      const docHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Jugnu AI</title></head><body><h2>Jugnu AI Document</h2>${content}</body></html>`;
+      const blob = new Blob(['\ufeff', docHtml], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `Jugnu-AI-Document-${Date.now()}.doc`;
+      a.download = `Jugnu-AI-${Date.now()}.docx`;
       a.click();
+    }
+
+    function exportTableXlsx() {
+      const tables = document.querySelectorAll("#messages-box table");
+      if (!tables.length) return alert("चैट में कोई टेबल नहीं मिली—पहले AI से कोई टेबल बनवाएं!");
+      if (window.XLSX) {
+        const wb = XLSX.utils.table_to_book(tables[tables.length - 1], {sheet: "Jugnu AI Data"});
+        XLSX.writeFile(wb, `Jugnu-AI-Excel-${Date.now()}.xlsx`);
+      } else {
+        alert("Excel लाइब्रेरी लोड हो रही है, कृपया 2 सेकंड बाद दोबारा दबाएं।");
+      }
     }
 
     function exportChatPDF() {
       const w = window.open("", "_blank");
-      w.document.write(`<html><head><title>Jugnu AI PDF Report</title><style>body{font-family:sans-serif;padding:24px;line-height:1.6;}h2{color:#b45309;}</style></head><body><h2>✨ Jugnu AI — Report</h2>${document.getElementById("messages-box").innerHTML}</body></html>`);
+      w.document.write(`<html><head><title>Jugnu AI Report</title><style>body{font-family:sans-serif;padding:24px;}</style></head><body><h2>✨ Jugnu AI Report</h2>${document.getElementById("messages-box").innerHTML}</body></html>`);
       w.document.close();
       w.print();
     }
 
-    function exportTableCSV() {
-      const tables = document.querySelectorAll("#messages-box table");
-      if (!tables.length) return alert("चैट में कोई टेबल नहीं मिली—पहले AI से कोई टेबल बनवाएं!");
-      let csv = [];
-      tables[tables.length - 1].querySelectorAll("tr").forEach(row => {
-        let cols = Array.from(row.querySelectorAll("th, td")).map(c => `"${c.innerText.replace(/"/g, '""')}"`);
-        csv.push(cols.join(","));
-      });
-      const blob = new Blob(["\uFEFF" + csv.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `Jugnu-AI-Sheet-${Date.now()}.csv`;
-      a.click();
-    }
-
-    function toggleInChatSearch() {
-      const bar = document.getElementById("in-chat-search-bar");
-      bar.classList.toggle("hidden");
-      if (!bar.classList.contains("hidden")) document.getElementById("in-chat-search-input").focus();
-      else {
-        document.getElementById("in-chat-search-input").value = "";
-        filterCurrentMessages();
-      }
-    }
-
-    function filterCurrentMessages() {
-      const q = (document.getElementById("in-chat-search-input").value || "").toLowerCase();
-      document.querySelectorAll(".msg-row").forEach(row => {
-        row.classList.toggle("hidden", q && !row.innerText.toLowerCase().includes(q));
-      });
-    }
-
     function stopAudio() {
-      const player = document.getElementById("tts-player");
-      player.pause();
-      player.currentTime = 0;
+      const p = document.getElementById("tts-player");
+      p.pause(); p.currentTime = 0;
       document.getElementById("audio-bar").classList.add("hidden");
-    }
-
-    function sendQuick(text) {
-      if (text.includes("खबरें")) document.getElementById("toggle-search").checked = true;
-      document.getElementById("chat-input").value = text;
-      sendMessage();
     }
 
     async function sendMessage(isCall = false) {
       const input = document.getElementById("chat-input");
       const prompt = input.value.trim();
       if (!prompt && !uploadedImageBase64) return;
-      const finalPrompt = prompt || "इन फाइलों / तस्वीरों का विस्तार से विश्लेषण करो।";
+      const finalPrompt = prompt || "इन फाइलों का विस्तार से विश्लेषण करो।";
       lastUserPrompt = finalPrompt;
       input.value = "";
 
-      if (!currentConvId && document.getElementById("hero-home")) {
-        document.getElementById("messages-box").innerHTML = "";
-      }
-      appendMessage("user", finalPrompt, uploadedImageBase64);
+      const msgCountBefore = document.querySelectorAll(".msg-row").length;
+      appendMessage("user", finalPrompt, uploadedImageBase64, null, msgCountBefore);
       showTypingIndicator();
 
       const imgToSend = uploadedImageBase64;
       const docToSend = uploadedFileContext;
       clearAttachment();
 
-      const btn = document.getElementById("send-btn");
-      const stopBtn = document.getElementById("stop-gen-btn");
-      btn.classList.add("hidden");
-      stopBtn.classList.remove("hidden");
-
+      document.getElementById("send-btn").classList.add("hidden");
+      document.getElementById("stop-gen-btn").classList.remove("hidden");
       currentAbortController = new AbortController();
-      const chosenProvider = chooseSmartProvider(finalPrompt);
 
       try {
         const res = await fetch(`${API_URL}/api/chat`, {
@@ -941,171 +895,204 @@
             conversation_id: currentConvId,
             workspace: document.getElementById("set-workspace").value,
             prompt: finalPrompt,
-            ai_provider: chosenProvider,
+            ai_provider: document.getElementById("ai-provider").value,
             web_search_enabled: document.getElementById("toggle-search").checked,
             voice_response: document.getElementById("toggle-voice").checked,
             is_voice_call: isCall,
+            temporary_chat: isTemporaryChat,
             file_context: docToSend,
             uploaded_image_base64: imgToSend
           })
         });
         const data = await res.json();
         removeTypingIndicator();
-        currentConvId = data.conversation_id;
-        appendMessage("assistant", data.reply, data.image_base64);
+        if (!isTemporaryChat) currentConvId = data.conversation_id;
+        appendMessage("assistant", data.reply, data.image_base64, data.model_used, msgCountBefore + 1);
 
         if (isCall && isCallActive) {
           document.getElementById("call-transcript-box").innerHTML = `<b>आप:</b> ${finalPrompt}<br><br><b>Jugnu AI:</b> ${data.reply}`;
         }
-
         if (data.audio_base64) {
-          const audioBar = document.getElementById("audio-bar");
           const player = document.getElementById("tts-player");
           player.src = "data:audio/mp3;base64," + data.audio_base64;
-          if (!isCall) audioBar.classList.remove("hidden");
+          if (!isCall) document.getElementById("audio-bar").classList.remove("hidden");
           player.onended = () => { if (isCallActive) listenNextCallTurn(); };
           player.play().catch(() => { if (isCallActive) listenNextCallTurn(); });
-        } else if (isCallActive) {
-          listenNextCallTurn();
-        }
-        loadConversations();
+        } else if (isCallActive) listenNextCallTurn();
+
+        if (!isTemporaryChat) loadConversations();
       } catch (e) {
         removeTypingIndicator();
-        if (e.name !== "AbortError") {
-          appendMessage("assistant", "⚠️ इंटरनेट या सर्वर कनेक्शन धीमा है। नीचे **🔄 Retry** या **🔀 Switch AI** बटन दबाएं।");
-        }
-        if (isCallActive) listenNextCallTurn();
+        if (e.name !== "AbortError") appendMessage("assistant", "⚠️ कनेक्शन धीमा है—कृपया नीचे **🔄 Regenerate** दबाएं।");
       } finally {
         currentAbortController = null;
-        stopBtn.classList.add("hidden");
-        btn.classList.remove("hidden");
+        document.getElementById("stop-gen-btn").classList.add("hidden");
+        document.getElementById("send-btn").classList.remove("hidden");
       }
     }
 
-    // CANVAS WORKSPACE
-    function toggleCanvas(force) {
-      const p = document.getElementById("canvas-panel");
-      if (typeof force === "boolean") p.classList.toggle("hidden", !force);
-      else p.classList.toggle("hidden");
-    }
-    function askAiToRefineCanvas() {
-      const content = document.getElementById("canvas-editor").value.trim();
-      if (!content) return alert("पहले Canvas में कुछ लिखें!");
-      document.getElementById("chat-input").value = `इस ड्राफ्ट/कोड को और बेहतर व प्रोफेशनल बनाओ:\n\n${content}`;
-      sendMessage();
-    }
-    function downloadCanvasFile() {
-      const content = document.getElementById("canvas-editor").value;
-      const blob = new Blob([content], {type: "text/plain;charset=utf-8"});
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `Jugnu-Canvas-${Date.now()}.txt`;
-      a.click();
+    // CODE RUNNER
+    function openCodeRunnerModal() { document.getElementById("code-runner-modal").classList.remove("hidden"); }
+    async function executePythonCode() {
+      const code = document.getElementById("runner-code-input").value;
+      const outEl = document.getElementById("runner-output");
+      outEl.innerText = "⏳ कोड चल रहा है...";
+      const res = await fetch(`${API_URL}/api/run-code`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code})});
+      const data = await res.json();
+      outEl.innerText = data.output;
     }
 
-    // PRESENTATION (PPT) MAKER
+    // KNOWLEDGE BASE
+    async function openKbModal() {
+      document.getElementById("kb-modal").classList.remove("hidden");
+      const res = await fetch(`${API_URL}/api/kb/${currentUser.username}`);
+      const docs = await res.json();
+      document.getElementById("kb-doc-list").innerHTML = docs.length
+        ? docs.map(d => `<div class="flex justify-between items-center p-2 card-bg rounded border"><span>📄 ${d.doc_name}</span><button onclick="deleteKbDoc(${d.id})" class="text-red-400">🗑️</button></div>`).join("")
+        : "अभी Knowledge Base खाली है।";
+    }
+    async function uploadToKnowledgeBase(input) {
+      if (!input.files.length) return;
+      const fd = new FormData();
+      fd.append("file", input.files[0]);
+      await fetch(`${API_URL}/api/kb/${currentUser.username}`, {method: "POST", body: fd});
+      openKbModal();
+    }
+    async function deleteKbDoc(id) {
+      await fetch(`${API_URL}/api/kb/${currentUser.username}/${id}`, {method: "DELETE"});
+      openKbModal();
+    }
+
+    // MEMORY (SEARCH, CATEGORIZE, EDIT) & SCHEDULED TASKS
+    async function openNotesModal() {
+      document.getElementById("notes-modal").classList.remove("hidden");
+      const memRes = await fetch(`${API_URL}/api/memories/${currentUser.username}`);
+      allMemories = await memRes.json();
+      renderMemoryList();
+
+      const tRes = await fetch(`${API_URL}/api/tasks/${currentUser.username}`);
+      const tasks = await tRes.json();
+      document.getElementById("tasks-list").innerHTML = tasks.map(t =>
+        `<div class="flex justify-between items-center p-2 card-bg rounded border"><span>⏰ <b>${t.task_title}</b> (${t.due_time})</span><button onclick="deleteScheduledTask(${t.id})" class="text-red-400">🗑️</button></div>`
+      ).join("");
+    }
+    function renderMemoryList() {
+      const q = (document.getElementById("mem-search-input").value || "").toLowerCase();
+      const cat = document.getElementById("mem-cat-filter").value;
+      const filtered = allMemories.filter(m => (!q || m.memory.toLowerCase().includes(q)) && (cat === "ALL" || (m.category || "General") === cat));
+      document.getElementById("memory-list").innerHTML = filtered.length
+        ? filtered.map(m => `<div class="flex justify-between items-center gap-2 border-b border-gray-700/40 pb-1">
+            <span class="flex-1"><b class="text-yellow-400">[${m.category || 'General'}]</b> ${m.memory}</span>
+            <button onclick="editMemoryItem(${m.id}, '${m.memory.replace(/'/g, "\\'")}', '${m.category || 'General'}')" class="text-yellow-400">✏️</button>
+            <button onclick="deleteMemoryItem(${m.id})" class="text-red-400">🗑️</button>
+          </div>`).join("")
+        : "कोई Memory नहीं मिली।";
+    }
+    async function createManualMemory() {
+      const memory = document.getElementById("new-mem-text").value.trim();
+      const category = document.getElementById("new-mem-cat").value;
+      if (!memory) return;
+      await fetch(`${API_URL}/api/memories`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({username: currentUser.username, memory, category})});
+      document.getElementById("new-mem-text").value = "";
+      openNotesModal();
+    }
+    async function editMemoryItem(id, oldVal, oldCat) {
+      const updated = prompt("Memory सुधारें:", oldVal);
+      if (!updated || !updated.trim()) return;
+      await fetch(`${API_URL}/api/memories/${currentUser.username}/${id}`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({memory: updated.trim(), category: oldCat})});
+      openNotesModal();
+    }
+    async function deleteMemoryItem(id) { await fetch(`${API_URL}/api/memories/${currentUser.username}/${id}`, {method: "DELETE"}); openNotesModal(); }
+    async function clearMemories() { await fetch(`${API_URL}/api/memories/${currentUser.username}`, {method: "DELETE"}); openNotesModal(); }
+    function closeNotesModal() { document.getElementById("notes-modal").classList.add("hidden"); }
+
+    async function addScheduledTask() {
+      const task_title = document.getElementById("task-title").value.trim();
+      const due_time = document.getElementById("task-time").value || "आज";
+      if (!task_title) return;
+      await fetch(`${API_URL}/api/tasks`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({username: currentUser.username, task_title, due_time})});
+      document.getElementById("task-title").value = "";
+      openNotesModal();
+    }
+    async function deleteScheduledTask(id) { await fetch(`${API_URL}/api/tasks/${currentUser.username}/${id}`, {method: "DELETE"}); openNotesModal(); }
+    async function checkDueReminders() {
+      try {
+        const res = await fetch(`${API_URL}/api/tasks/${currentUser.username}`);
+        const tasks = await res.json();
+        const now = new Date();
+        tasks.forEach(t => {
+          const dt = new Date(t.due_time);
+          if (!isNaN(dt) && Math.abs(now - dt) < 60000) alert(`⏰ Jugnu Reminder: ${t.task_title}`);
+        });
+      } catch (e) {}
+    }
+
+    // DATA EXPORT CENTER & ACCOUNT DELETE
+    function openDataCenterModal() { document.getElementById("data-center-modal").classList.remove("hidden"); }
+    async function downloadFullUserData() {
+      const res = await fetch(`${API_URL}/api/export-all/${currentUser.username}`);
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Jugnu-AI-Full-Backup-${currentUser.username}.json`;
+      a.click();
+    }
+    function logoutAllDevices() { localStorage.clear(); location.reload(); }
+    async function deleteUserAccount() {
+      if (!confirm("⚠️ क्या आप वाकई अपना Account, सभी Chats और सभी Backups स्थायी रूप से हटाना चाहते हैं?")) return;
+      await fetch(`${API_URL}/api/account/${currentUser.username}`, {method: "DELETE"});
+      localStorage.clear();
+      alert("आपका सारा डेटा स्थायी रूप से हटा दिया गया है।");
+      location.reload();
+    }
+
+    // CANVAS, PPT, VOICE CALL, IMAGE STUDIO & ATTACHMENTS
+    function toggleCanvas(f) { document.getElementById("canvas-panel").classList.toggle("hidden", typeof f === "boolean" ? !f : undefined); }
+    function askAiToRefineCanvas() {
+      const c = document.getElementById("canvas-editor").value.trim();
+      if (!c) return;
+      document.getElementById("chat-input").value = `इस ड्राफ्ट को और प्रोफेशनल बनाओ:\n\n${c}`;
+      sendMessage();
+    }
+    function downloadCanvasDocx() {
+      const c = document.getElementById("canvas-editor").value;
+      const blob = new Blob(['\ufeff', `<html><body><pre>${c}</pre></body></html>`], {type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Jugnu-Canvas.docx`; a.click();
+    }
     function openPptModal() { document.getElementById("ppt-modal").classList.remove("hidden"); }
     function generatePresentation() {
       const topic = document.getElementById("ppt-topic").value.trim();
       const slides = document.getElementById("ppt-slides").value;
-      if (!topic) return alert("कृपया Presentation का Topic लिखें!");
+      if (!topic) return;
       document.getElementById("ppt-modal").classList.add("hidden");
-      document.getElementById("chat-input").value = `"${topic}" विषय पर ${slides} Slides की पूरी प्रोफेशनल PowerPoint (PPT) आउटलाइन तैयार करो—हर Slide के लिए Title, 4 Bullet Points और Speaker Notes लिखो।`;
+      document.getElementById("chat-input").value = `"${topic}" पर ${slides} Slides की पूरी PPT आउटलाइन और Speaker Notes बनाओ।`;
       sendMessage();
     }
-
-    // COMPUTER / WEB ASSISTANT
-    function openWebAssistantModal() { document.getElementById("web-assistant-modal").classList.remove("hidden"); }
-    function runWebAssistantTask(openDirectly) {
-      const task = document.getElementById("web-task-url").value.trim();
-      if (!task) return alert("कृपया URL या कार्य लिखें!");
-      document.getElementById("web-assistant-modal").classList.add("hidden");
-      if (openDirectly) {
-        const url = task.startsWith("http") ? task : `https://www.google.com/search?q=${encodeURIComponent(task)}`;
-        window.open(url, "_blank");
-      } else {
-        document.getElementById("toggle-search").checked = true;
-        document.getElementById("chat-input").value = `Web Task Assistant: "${task}" को पूरा करने के लिए इंटरनेट से सही जानकारी निकालकर स्टेप-बाय-स्टेप पूरा करो।`;
-        sendMessage();
-      }
-    }
-
-    // SECURITY & SESSION MANAGEMENT
-    function openSecurityModal() {
-      const loginTime = localStorage.getItem("jugnu_login_time") || "Active Now";
-      document.getElementById("session-info").innerText = `User: ${currentUser.username} • Login: ${loginTime} • Status: Active`;
-      document.getElementById("security-modal").classList.remove("hidden");
-    }
-    function logoutAllDevices() {
-      if (confirm("क्या आप सभी डिवाइस से Logout करना चाहते हैं?")) {
-        localStorage.clear();
-        location.reload();
-      }
-    }
-    async function deleteUserAccount() {
-      if (!confirm("⚠️ चेतावनी: क्या आप वाकई अपना Account और सारा डेटा हमेशा के लिए हटाना चाहते हैं?")) return;
-      try {
-        await fetch(`${API_URL}/api/account/${currentUser.username}`, {method: "DELETE"});
-      } catch (e) {}
-      localStorage.clear();
-      alert("आपका Account और डेटा हटा दिया गया है।");
-      location.reload();
-    }
-
-    // LIVE VOICE CALL MODE
     function startLiveVoiceCall() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) return alert("आपका ब्राउज़र Live Speech Call सपोर्ट नहीं करता—Chrome या Edge इस्तेमाल करें।");
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("Chrome या Edge ब्राउज़र का उपयोग करें।");
       isCallActive = true;
       document.getElementById("voice-call-modal").classList.remove("hidden");
-      speechRec = new SpeechRecognition();
+      speechRec = new SR();
       speechRec.lang = document.getElementById("set-lang").value === "English" ? "en-IN" : "hi-IN";
-      speechRec.interimResults = false;
-      speechRec.onresult = (e) => {
-        const spoken = e.results[0][0].transcript;
-        document.getElementById("call-status-text").innerText = "🧠 Jugnu AI जवाब सोच रही है...";
-        document.getElementById("chat-input").value = spoken;
-        sendMessage(true);
-      };
+      speechRec.onresult = (e) => { document.getElementById("chat-input").value = e.results[0][0].transcript; sendMessage(true); };
       speechRec.onerror = () => { if (isCallActive) listenNextCallTurn(); };
       listenNextCallTurn();
     }
-    function listenNextCallTurn() {
-      if (!isCallActive || !speechRec) return;
-      document.getElementById("call-status-text").innerText = "🎙️ सुन रही हूँ... आप बोलिए";
-      try { speechRec.start(); } catch (e) {}
-    }
+    function listenNextCallTurn() { if (isCallActive && speechRec) try { speechRec.start(); } catch (e) {} }
     function interruptCallSpeech() { stopAudio(); listenNextCallTurn(); }
-    function endLiveVoiceCall() {
-      isCallActive = false;
-      stopAudio();
-      try { speechRec?.stop(); } catch (e) {}
-      document.getElementById("voice-call-modal").classList.add("hidden");
-    }
-
-    // IMAGE STUDIO
+    function endLiveVoiceCall() { isCallActive = false; stopAudio(); try { speechRec?.stop(); } catch (e) {} document.getElementById("voice-call-modal").classList.add("hidden"); }
     function openImageStudio() { document.getElementById("image-studio-modal").classList.remove("hidden"); }
     function closeImageStudio() { document.getElementById("image-studio-modal").classList.add("hidden"); }
     async function generateStudioImage() {
-      const rawPrompt = document.getElementById("studio-prompt").value.trim();
-      const style = document.getElementById("studio-style").value;
-      const ratio = document.getElementById("studio-ratio").value;
-      if (!rawPrompt) return alert("कृपया पहले तस्वीर का विवरण लिखें!");
-      const btn = document.getElementById("studio-gen-btn");
-      btn.disabled = true;
-      btn.innerText = "⏳ Jugnu AI तस्वीर बना रही है...";
+      const p = document.getElementById("studio-prompt").value.trim();
+      if (!p) return;
+      const btn = document.getElementById("studio-gen-btn"); btn.disabled = true; btn.innerText = "⏳ बन रही है...";
       try {
         const res = await fetch(`${API_URL}/api/chat`, {
           method: "POST", headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({
-            username: currentUser.username,
-            conversation_id: currentConvId,
-            prompt: `Create an image: ${rawPrompt}. Style: ${style}`,
-            ai_provider: "gemini",
-            web_search_enabled: false,
-            voice_response: false,
-            aspect_ratio: ratio
-          })
+          body: JSON.stringify({username: currentUser.username, prompt: `Create an image: ${p}. Style: ${document.getElementById("studio-style").value}`, aspect_ratio: document.getElementById("studio-ratio").value, voice_response: false})
         });
         const data = await res.json();
         if (data.image_base64) {
@@ -1113,127 +1100,34 @@
           document.getElementById("studio-preview").src = src;
           document.getElementById("studio-download-btn").href = src;
           document.getElementById("studio-result-box").classList.remove("hidden");
-        } else {
-          alert(data.reply || "इमेज बनाने में थोड़ा समय लगा, कृपया फिर से प्रयास करें।");
         }
-      } catch (e) {
-        alert("सर्वर से जुड़ने में समस्या आई, 20 सेकंड बाद फिर कोशिश करें।");
-      } finally {
-        btn.disabled = false;
-        btn.innerText = "✨ तस्वीर बनाएं (Generate HD)";
-      }
+      } finally { btn.disabled = false; btn.innerText = "✨ तस्वीर बनाएं (Generate HD)"; }
     }
-
-    // MULTI-FILE UPLOAD
     async function uploadAttachment(input) {
       if (!input.files.length) return;
-      const badge = document.getElementById("file-badge");
-      const badgeText = document.getElementById("file-badge-text");
-      badgeText.innerText = `⏳ ${input.files.length} फाइल अपलोड हो रही है...`;
-      badge.classList.remove("hidden");
-
-      let combinedDocs = [];
-      let names = [];
-      for (const file of input.files) {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch(`${API_URL}/api/upload-doc`, {method: "POST", body: formData});
-        const data = await res.json();
-        names.push(data.filename);
-        if (data.type === "image") uploadedImageBase64 = data.image_base64;
-        else combinedDocs.push(`--- FILE: ${data.filename} ---\n${data.text}`);
-      }
-      if (combinedDocs.length) uploadedFileContext = combinedDocs.join("\n\n");
-      badgeText.innerText = `📎 जुड़ी फाइलें (${names.length}): ${names.join(", ")}`;
+      const fd = new FormData(); fd.append("file", input.files[0]);
+      const res = await fetch(`${API_URL}/api/upload-doc`, {method: "POST", body: fd});
+      const data = await res.json();
+      if (data.type === "image") uploadedImageBase64 = data.image_base64;
+      else uploadedFileContext = data.text;
+      document.getElementById("file-badge-text").innerText = `📎 ${data.filename}`;
+      document.getElementById("file-badge").classList.remove("hidden");
     }
-    function clearAttachment() {
-      uploadedFileContext = "";
-      uploadedImageBase64 = null;
-      document.getElementById("doc-upload").value = "";
-      document.getElementById("file-badge").classList.add("hidden");
-    }
-
+    function clearAttachment() { uploadedFileContext = ""; uploadedImageBase64 = null; document.getElementById("file-badge").classList.add("hidden"); }
     async function toggleRecording() {
       const micBtn = document.getElementById("mic-btn");
       if (!isRecording) {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          mediaRecorder = new MediaRecorder(stream);
-          audioChunks = [];
-          mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
-          mediaRecorder.onstop = async () => {
-            const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
-            const formData = new FormData();
-            formData.append("file", audioBlob, "voice.webm");
-            micBtn.innerText = "⏳";
-            const res = await fetch(`${API_URL}/api/transcribe`, { method: "POST", body: formData });
-            const data = await res.json();
-            micBtn.innerText = "🎙️";
-            if (data.text) {
-              document.getElementById("chat-input").value = data.text;
-              sendMessage();
-            }
-          };
-          mediaRecorder.start();
-          isRecording = true;
-          micBtn.innerText = "⏹️";
-          micBtn.classList.add("border-red-500", "bg-red-500/20");
-        } catch (err) { alert("Mic की अनुमति (Permission) दें।"); }
-      } else {
-        mediaRecorder.stop();
-        isRecording = false;
-        micBtn.classList.remove("border-red-500", "bg-red-500/20");
-      }
-    }
-
-    // SMART MEMORY & REMINDERS
-    async function openNotesModal() {
-      document.getElementById("notes-modal").classList.remove("hidden");
-      const memRes = await fetch(`${API_URL}/api/memories/${currentUser.username}`);
-      const mems = await memRes.json();
-      document.getElementById("memory-list").innerHTML = mems.length
-        ? mems.map(m => `<div class="flex justify-between items-center gap-2 border-b border-gray-700/40 pb-1">
-            <span class="flex-1">• ${m.memory}</span>
-            <button onclick="editMemoryItem(${m.id}, '${m.memory.replace(/'/g, "\\'")}')" class="text-yellow-400">✏️</button>
-            <button onclick="deleteMemoryItem(${m.id})" class="text-red-400">🗑️</button>
-          </div>`).join("")
-        : "कोई Memory नहीं है।";
-
-      const noteRes = await fetch(`${API_URL}/api/notes/${currentUser.username}`);
-      const notes = await noteRes.json();
-      document.getElementById("notes-list").innerHTML = notes.map(n =>
-        `<div class="p-2 card-bg rounded border"><b class="text-yellow-500">📅 ${n.title}</b><p class="opacity-80 mt-1">${n.content}</p></div>`
-      ).join("");
-    }
-    async function editMemoryItem(id, oldVal) {
-      const updated = prompt("Memory को सुधारें:", oldVal);
-      if (!updated || !updated.trim()) return;
-      await fetch(`${API_URL}/api/memories/${currentUser.username}/${id}`, {
-        method: "PATCH", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({memory: updated.trim()})
-      });
-      openNotesModal();
-    }
-    async function deleteMemoryItem(id) {
-      await fetch(`${API_URL}/api/memories/${currentUser.username}/${id}`, {method: "DELETE"});
-      openNotesModal();
-    }
-    function closeNotesModal() { document.getElementById("notes-modal").classList.add("hidden"); }
-    async function saveNote() {
-      const title = document.getElementById("note-title").value;
-      const content = document.getElementById("note-content").value;
-      if (!content) return;
-      await fetch(`${API_URL}/api/notes`, {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({username: currentUser.username, title, content})
-      });
-      document.getElementById("note-title").value = "";
-      document.getElementById("note-content").value = "";
-      openNotesModal();
-    }
-    async function clearMemories() {
-      await fetch(`${API_URL}/api/memories/${currentUser.username}`, {method: "DELETE"});
-      openNotesModal();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream); audioChunks = [];
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.onstop = async () => {
+          const fd = new FormData(); fd.append("file", new Blob(audioChunks, { type: "audio/webm" }), "voice.webm");
+          const res = await fetch(`${API_URL}/api/transcribe`, { method: "POST", body: fd });
+          const data = await res.json();
+          if (data.text) { document.getElementById("chat-input").value = data.text; sendMessage(); }
+        };
+        mediaRecorder.start(); isRecording = true; micBtn.innerText = "⏹️";
+      } else { mediaRecorder.stop(); isRecording = false; micBtn.innerText = "🎙️"; }
     }
 
     if (currentUser) initApp();

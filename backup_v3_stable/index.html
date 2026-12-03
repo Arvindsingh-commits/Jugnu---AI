@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="Jugnu AI - भारत का अपना स्मार्ट AI साथी। हिंदी और अंग्रेज़ी में लाइव वॉइस कॉल, AI इमेज स्टूडियो, PDF/Word विश्लेषण और कोडिंग सहायता।" />
+  <meta name="keywords" content="Jugnu AI, Hindi AI Chatbot, AI Image Generator, Voice AI, Arvind Singh" />
+  <meta name="theme-color" content="#eab308" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/jugnu-logo.png" />
+  <title>Jugnu AI — Powered by Arvind Singh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg-main: #090b10;
+      --bg-panel: #11151f;
+      --bg-card: #181d2a;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --border-col: #252b3b;
+    }
+    body.light-theme {
+      --bg-main: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f1f5f9;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border-col: #e2e8f0;
+    }
+    body {
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      transition: background 0.25s, color 0.25s;
+    }
+    .panel-bg { background: var(--bg-panel); border-color: var(--border-col); }
+    .card-bg { background: var(--bg-card); border-color: var(--border-col); }
+    .gold-glow { box-shadow: 0 0 24px rgba(250, 204, 21, 0.22); }
+    .gold-text { background: linear-gradient(90deg, #fde047, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .prose pre { background: #0d1117; color: #e6edf3; padding: 12px; border-radius: 10px; overflow-x: auto; margin: 8px 0; font-size: 12.5px; position: relative; border: 1px solid #30363d; }
+    .prose code { background: rgba(245, 158, 11, 0.15); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+    .prose pre code { background: transparent; padding: 0; }
+    .prose p { margin-bottom: 6px; line-height: 1.55; }
+    .prose ul, .prose ol { margin-left: 18px; list-style: disc; margin-bottom: 6px; }
+    .prose table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
+    .prose th, .prose td { border: 1px solid var(--border-col); padding: 6px 8px; text-align: left; }
+    .typing-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #fbbf24; animation: blink 1.2s infinite both; margin: 0 2px; }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1.15); } }
+    @keyframes pulseRing { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.6); } 70% { transform: scale(1.03); box-shadow: 0 0 0 18px rgba(250, 204, 21, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); } }
+    .call-orb { animation: pulseRing 1.8s infinite; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+  </style>
+</head>
+<body class="h-[100dvh] overflow-hidden flex flex-col">
+
+  <!-- LOGIN / SIGNUP SCREEN -->
+  <div id="auth-screen" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-gray-950 via-gray-900 to-black text-white">
+    <div class="w-full max-w-md bg-gray-900/95 border border-yellow-500/30 rounded-2xl p-6 gold-glow">
+      <div class="flex flex-col items-center mb-6">
+        <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-20 h-20 rounded-full object-cover border-2 border-yellow-400 mb-3 gold-glow" />
+        <h1 class="text-3xl font-extrabold gold-text">Jugnu AI</h1>
+        <p class="text-gray-400 text-sm mt-1">आपका अपना स्मार्ट AI साथी • Powered by Arvind Singh</p>
+      </div>
+
+      <div class="flex border-b border-gray-800 mb-4 text-sm font-medium">
+        <button onclick="switchAuthTab('login')" id="tab-login" class="flex-1 py-2 text-yellow-400 border-b-2 border-yellow-400">🔐 Login</button>
+        <button onclick="switchAuthTab('signup')" id="tab-signup" class="flex-1 py-2 text-gray-400">📝 Sign Up</button>
+        <button onclick="switchAuthTab('guest')" id="tab-guest" class="flex-1 py-2 text-gray-400">👤 Guest</button>
+      </div>
+
+      <div id="form-login" class="space-y-3">
+        <input id="login-user" type="text" placeholder="Username (जैसे: arvind)" class="w-full px-4 py-2.5 rounded-xl bg-gray-800 border border-gray-700 focus:border-yellow-400 outline-none" />
+        <input id="login-pass" type="password" placeholder="Password" class="w-full px-4 py-2.5 rounded-xl bg-gray-800 border border-gray-700 focus:border-yellow-400 outline-none" />
+        <button onclick="handleLogin()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-bold hover:opacity-90">🔐 Login करें</button>
+      </div>
+
+      <div id="form-signup" class="space-y-3 hidden">
+        <input id="reg-name" type="text" placeholder="आपका पूरा नाम" class="w-full px-4 py-2.5 rounded-xl bg-gray-800 border border-gray-700 outline-none" />
+        <input id="reg-user" type="text" placeholder="नया Username" class="w-full px-4 py-2.5 rounded-xl bg-gray-800 border border-gray-700 outline-none" />
+        <input id="reg-pass" type="password" placeholder="नया Password" class="w-full px-4 py-2.5 rounded-xl bg-gray-800 border border-gray-700 outline-none" />
+        <button onclick="handleSignup()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-bold">📝 Account बनाएं</button>
+      </div>
+
+      <div id="form-guest" class="space-y-4 hidden text-center py-4">
+        <p class="text-gray-300 text-sm">बिना अकाउंट बनाए तुरंत Jugnu AI का उपयोग शुरू करें।</p>
+        <button onclick="handleGuest()" class="w-full py-2.5 rounded-xl bg-gray-800 border border-yellow-500/40 text-yellow-400 font-semibold hover:bg-gray-700">👤 Guest के रूप में आगे बढ़ें</button>
+      </div>
+      <p id="auth-msg" class="text-center text-sm text-red-400 mt-3"></p>
+    </div>
+  </div>
+
+  <!-- MAIN CHAT APP SCREEN -->
+  <div id="app-screen" class="hidden flex-1 flex h-full overflow-hidden relative">
+
+    <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="hidden fixed inset-0 bg-black/60 z-30 md:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-40 w-72 panel-bg border-r flex flex-col justify-between p-4 overflow-y-auto transform -translate-x-full md:translate-x-0 transition-transform duration-200">
+      <div>
+        <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-col);">
+          <div class="flex items-center gap-2.5">
+            <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-10 h-10 rounded-full border border-yellow-400 object-cover" />
+            <div>
+              <h2 class="font-bold text-lg gold-text leading-tight">Jugnu AI</h2>
+              <p id="user-badge" class="text-xs opacity-70">नमस्ते!</p>
+            </div>
+          </div>
+          <button onclick="toggleSidebar(false)" class="md:hidden text-lg px-2 opacity-70">✖</button>
+        </div>
+
+        <button onclick="startNewChat(); toggleSidebar(false);" class="w-full mt-3 py-2.5 px-4 rounded-xl bg-yellow-500/15 border border-yellow-500/40 text-yellow-500 font-semibold hover:bg-yellow-500/25 flex items-center justify-center gap-2 text-sm">
+          ➕ नई चैट (New Chat)
+        </button>
+
+        <!-- Project Workspace Selector -->
+        <div class="mt-3 card-bg border p-2.5 rounded-xl text-xs">
+          <label class="block opacity-70 mb-1 font-semibold">🗂️ Project Workspace</label>
+          <select id="set-workspace" onchange="renderConversationList()" class="w-full p-1.5 rounded panel-bg border text-xs outline-none text-yellow-400 font-semibold">
+            <option value="General">✨ General Chat</option>
+            <option value="Study">📚 Study & Exam Prep</option>
+            <option value="Coding">💻 Coding & Tech</option>
+            <option value="Research">🔬 Deep Research</option>
+            <option value="Business">💼 Business & Planning</option>
+          </select>
+        </div>
+
+        <!-- Toggles -->
+        <div class="mt-2.5 space-y-2 text-xs card-bg border p-2.5 rounded-xl">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span>🌐 Live Web Search</span>
+            <input type="checkbox" id="toggle-search" class="accent-yellow-400 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span>🔊 Voice Response</span>
+            <input type="checkbox" id="toggle-voice" checked class="accent-yellow-400 w-4 h-4" />
+          </label>
+        </div>
+
+        <!-- Settings -->
+        <div class="mt-2.5 card-bg border p-2.5 rounded-xl space-y-2 text-xs">
+          <div class="font-semibold text-yellow-500 text-xs">⚙️ AI & Voice Settings</div>
+          <div>
+            <label class="block opacity-70 mb-0.5">Language</label>
+            <select id="set-lang" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
+              <option value="Hindi">Hindi</option>
+              <option value="English">English</option>
+              <option value="Hindi + English">Hinglish (Hindi + English)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block opacity-70 mb-0.5">अंदाज (Bot Mode)</label>
+            <select id="set-mode" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
+              <option value="दोस्ताना">दोस्ताना</option>
+              <option value="शिक्षक">📚 Study Mode (शिक्षक + Quiz)</option>
+              <option value="Pro Coder">💻 Coding & Debug Mode</option>
+              <option value="AI Agent">🤖 AI Agent (Multi-Step Plan)</option>
+              <option value="कहानीकार">कहानीकार</option>
+              <option value="मारवाड़ी / राजस्थानी">मारवाड़ी / राजस्थानी</option>
+            </select>
+          </div>
+          <div>
+            <label class="block opacity-70 mb-0.5">Custom Personality</label>
+            <input id="set-custom" type="text" placeholder="जैसे: हमेशा छोटे और सटीक जवाब दो" class="w-full p-1.5 rounded panel-bg border text-xs outline-none" />
+          </div>
+          <div>
+            <label class="block opacity-70 mb-0.5">Voice Speed</label>
+            <select id="set-speed" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
+              <option value="सामान्य">सामान्य</option>
+              <option value="धीमी">धीमी</option>
+            </select>
+          </div>
+          <button onclick="saveUserSettings()" class="w-full py-1.5 mt-1 rounded bg-yellow-500 text-black font-bold">💾 Save Settings</button>
+        </div>
+
+        <!-- Chat History + Search -->
+        <div class="mt-3">
+          <div class="text-xs font-semibold opacity-60 uppercase mb-1">💬 Chat History</div>
+          <input id="chat-search" type="text" oninput="renderConversationList()" placeholder="🔍 चैट खोजें..." class="w-full mb-1.5 px-2.5 py-1 rounded-lg panel-bg border text-xs outline-none" />
+          <div id="chat-list" class="space-y-1 max-h-36 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Clean Creator Branding & Logout -->
+      <div class="pt-3 border-t space-y-2 text-xs" style="border-color: var(--border-col);">
+        <div class="card-bg p-2.5 rounded-xl border border-yellow-500/20 text-center">
+          <div class="font-bold text-yellow-500">⚡ Powered by Arvind Singh</div>
+          <div class="opacity-70 text-[11px] mt-0.5">Jugnu AI Assistant</div>
+        </div>
+        <button onclick="logout()" class="w-full py-2 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 font-semibold">🚪 Logout</button>
+      </div>
+    </aside>
+
+    <!-- MAIN CHAT AREA -->
+    <main class="flex-1 flex flex-col min-w-0">
+      <header class="h-14 border-b panel-bg px-3 md:px-4 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <button onclick="toggleSidebar(true)" class="md:hidden p-2 rounded-lg card-bg border text-sm">☰</button>
+          <span class="text-base md:text-lg font-bold gold-text">Jugnu AI</span>
+          <span id="plan-tag" class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-500/40">VIP PRO</span>
+          <span id="server-status" title="Backend Status" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+        </div>
+
+        <div class="flex items-center gap-1.5 md:gap-2 text-xs">
+          <select id="ai-provider" title="AI Engine चुनें" class="px-2 py-1.5 rounded-lg card-bg border font-semibold text-yellow-400 outline-none">
+            <option value="groq">⚡ Groq (Fast)</option>
+            <option value="gemini">🧠 Gemini (Smart)</option>
+          </select>
+
+          <button onclick="startLiveVoiceCall()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-semibold">📞 <span class="hidden sm:inline">Live Call</span></button>
+
+          <button onclick="openImageStudio()" class="px-2.5 py-1.5 rounded-lg bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 font-semibold">🎨 <span class="hidden sm:inline">Studio</span></button>
+
+          <button onclick="exportChatWord()" title="Word (.doc) डाउनलोड करें" class="px-2 py-1.5 rounded-lg card-bg border hidden sm:inline-block">📄</button>
+          <button onclick="exportChatPDF()" title="PDF Report प्रिंट/सेव करें" class="px-2 py-1.5 rounded-lg card-bg border hidden sm:inline-block">🖨️</button>
+          <button onclick="exportTableCSV()" title="Excel (.csv) डाउनलोड करें" class="px-2 py-1.5 rounded-lg card-bg border hidden sm:inline-block">📊</button><button onclick="exportChatWord()" title="Word (.doc) रिपोर्ट 
+
+          <button onclick="toggleTheme()" id="theme-btn" title="Dark / Light Mode" class="px-2.5 py-1.5 rounded-lg card-bg border">☀️</button>
+
+          <button onclick="openNotesModal()" class="px-2.5 py-1.5 rounded-lg card-bg border">🧠 <span class="hidden sm:inline">Memory</span></button>
+        </div>
+      </header>
+
+      <!-- Quick Actions -->
+      <div class="px-3 py-2 border-b panel-bg/60 flex gap-2 overflow-x-auto text-xs shrink-0">
+        <button onclick="sendQuick('मुझे पढ़ाई की एक अच्छी strategy और 3 Quiz प्रश्न दो।')" class="px-3 py-1 rounded-full card-bg border hover:border-yellow-400/50 whitespace-nowrap">📚 Study & Quiz</button>
+        <button onclick="sendQuick('आज की ताज़ा मुख्य खबरें क्या हैं?')" class="px-3 py-1 rounded-full card-bg border hover:border-yellow-400/50 whitespace-nowrap">📰 Deep News</button>
+        <button onclick="openImageStudio()" class="px-3 py-1 rounded-full card-bg border hover:border-yellow-400/50 whitespace-nowrap">🎨 Image Studio</button>
+        <button onclick="sendQuick('Python में एक Calculator का पूरा कोड और फाइल स्ट्रक्चर लिखो।')" class="px-3 py-1 rounded-full card-bg border hover:border-yellow-400/50 whitespace-nowrap">💻 Coding Mode</button>
+        <button onclick="sendQuick('एक नए स्टार्टअप के लिए 5-Step Business Plan तैयार करो।')" class="px-3 py-1 rounded-full card-bg border hover:border-yellow-400/50 whitespace-nowrap">🤖 AI Agent Plan</button>
+      </div>
+
+      <!-- Messages Box -->
+      <div id="messages-box" class="flex-1 overflow-y-auto p-3 md:p-5 space-y-4">
+        <div class="text-center opacity-80 mt-10 px-4 max-w-lg mx-auto">
+          <div class="text-4xl mb-2">✨</div>
+          <p class="text-xl font-bold gold-text">नमस्ते! मैं Jugnu AI हूँ।</p>
+          <p class="text-sm mt-1.5 opacity-75">Live Voice Call से सीधी बात करें, एक साथ कई PDF/Word/फोटो अपलोड करें, या Image Studio से HD तस्वीर बनाएं।</p>
+        </div>
+      </div>
+
+      <!-- Audio Player -->
+      <div id="audio-bar" class="hidden px-4 py-1.5 bg-yellow-500/10 border-t border-yellow-500/30 flex items-center justify-between gap-2 shrink-0">
+        <span class="text-xs text-yellow-400 font-medium">🔊 Jugnu AI बोल रही है...</span>
+        <div class="flex items-center gap-2">
+          <audio id="tts-player" controls class="h-7"></audio>
+          <button onclick="stopAudio()" class="text-xs px-2 py-1 rounded bg-red-500/20 text-red-400 border border-red-500/40">⏹️ Stop</button>
+        </div>
+      </div>
+
+      <!-- Input Box -->
+      <div class="p-2.5 md:p-4 border-t panel-bg shrink-0">
+        <div id="file-badge" class="hidden text-xs text-green-400 mb-2 flex items-center justify-between card-bg px-3 py-1.5 rounded-lg border border-green-500/30">
+          <span id="file-badge-text"></span>
+          <button onclick="clearAttachment()" class="text-red-400 font-bold ml-2">✖</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 md:gap-2">
+          <label title="एक या कई Photo, PDF, Word (.docx), CSV भेजें" class="cursor-pointer p-3 rounded-xl card-bg border hover:border-yellow-400 shrink-0">
+            📎
+            <input type="file" id="doc-upload" multiple accept=".pdf,.txt,.csv,.docx,.png,.jpg,.jpeg,.webp" class="hidden" onchange="uploadAttachment(this)" />
+          </label>
+
+          <button onclick="toggleRecording()" id="mic-btn" title="बोलकर पूछें" class="p-3 rounded-xl card-bg border hover:border-yellow-400 shrink-0">
+            🎙️
+          </button>
+
+          <input id="chat-input" type="text" onkeydown="if(event.key==='Enter') sendMessage()" placeholder="Jugnu AI से कुछ पूछिए..." class="flex-1 min-w-0 px-3.5 py-3 rounded-xl card-bg border focus:border-yellow-400 outline-none text-sm" />
+
+          <button onclick="sendMessage()" id="send-btn" class="px-4 md:px-5 py-3 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-bold hover:opacity-90 shrink-0 text-sm">
+            भेजें ➤
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- LIVE VOICE CALL MODAL -->
+  <div id="voice-call-modal" class="hidden fixed inset-0 bg-gray-950/95 flex flex-col items-center justify-center p-6 z-50 text-white">
+    <div class="text-center max-w-md space-y-6">
+      <div class="w-28 h-28 mx-auto rounded-full bg-gradient-to-tr from-yellow-500 to-amber-400 flex items-center justify-center text-5xl text-black font-bold call-orb">
+        ✨
+      </div>
+      <div>
+        <h2 class="text-2xl font-extrabold gold-text">Jugnu AI — Live Voice Call</h2>
+        <p id="call-status-text" class="text-sm text-yellow-300 mt-2">🎙️ सुन रही हूँ... आप बोलना शुरू करें</p>
+      </div>
+      <div id="call-transcript-box" class="bg-gray-900/90 border border-gray-800 rounded-2xl p-4 text-xs text-gray-300 min-h-[80px] max-h-40 overflow-y-auto text-left">
+        बातचीत यहाँ दिखेगी...
+      </div>
+      <div class="flex items-center justify-center gap-4">
+        <button onclick="interruptCallSpeech()" class="px-5 py-3 rounded-full bg-yellow-500/20 border border-yellow-500 text-yellow-400 font-bold text-sm">
+          ✋ बीच में रोकें (Interrupt)
+        </button>
+        <button onclick="endLiveVoiceCall()" class="px-6 py-3 rounded-full bg-red-600 text-white font-bold text-sm">
+          📵 Call काटें
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEDICATED AI IMAGE STUDIO MODAL -->
+  <div id="image-studio-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="panel-bg border border-yellow-500/40 rounded-2xl w-full max-w-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto gold-glow">
+      <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
+        <h3 class="font-bold text-yellow-400 text-base">🎨 Jugnu AI Image Studio</h3>
+        <button onclick="closeImageStudio()" class="opacity-70 hover:opacity-100 text-lg">✖</button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs opacity-75 mb-1">1. तस्वीर का विवरण लिखें (Prompt)</label>
+          <textarea id="studio-prompt" placeholder="जैसे: रात के आकाश में चमकता हुआ सुनहरा जुगनू, अल्ट्रा एचडी..." class="w-full p-2.5 rounded-xl card-bg border focus:border-yellow-400 outline-none h-20 text-sm"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs opacity-75 mb-1">2. स्टाइल (Art Style)</label>
+            <select id="studio-style" class="w-full p-2 rounded-xl card-bg border outline-none text-xs">
+              <option value="Ultra realistic 8k DSLR photography, cinematic lighting">📸 Realistic Photo</option>
+              <option value="3D Pixar and Disney animation style, vibrant colors">🧸 3D Pixar Art</option>
+              <option value="Modern minimalist vector logo design, clean background">🛡️ Pro Logo</option>
+              <option value="Japanese anime masterpiece illustration, studio ghibli style">🌸 Anime Art</option>
+              <option value="Futuristic cyberpunk neon city art, ultra detailed">🌃 Cyberpunk</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs opacity-75 mb-1">3. आकार (Size / Ratio)</label>
+            <select id="studio-ratio" class="w-full p-2 rounded-xl card-bg border outline-none text-xs">
+              <option value="1:1">⬜ Square (1:1)</option>
+              <option value="16:9">🖥️ Landscape (16:9)</option>
+              <option value="9:16">📱 Portrait / Reel (9:16)</option>
+            </select>
+          </div>
+        </div>
+
+        <button onclick="generateStudioImage()" id="studio-gen-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-extrabold hover:opacity-90">
+          ✨ तस्वीर बनाएं (Generate HD)
+        </button>
+
+        <div id="studio-result-box" class="hidden space-y-2 pt-2 border-t" style="border-color: var(--border-col);">
+          <img id="studio-preview" class="w-full rounded-xl border border-yellow-500/40 max-h-72 object-contain bg-black" />
+          <a id="studio-download-btn" download="Jugnu-AI-Image.jpg" class="block text-center w-full py-2 rounded-xl bg-emerald-500 text-black font-bold text-sm">
+            ⬇️ HD इमेज डाउनलोड करें
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMART MEMORY 2.0 & DIARY MODAL -->
+  <div id="notes-modal" class="hidden fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
+    <div class="panel-bg border rounded-2xl w-full max-w-lg p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
+        <h3 class="font-bold text-yellow-500">🧠 Smart Memory 2.0 & 📝 Diary</h3>
+        <button onclick="closeNotesModal()" class="opacity-70 hover:opacity-100">✖</button>
+      </div>
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-sm font-semibold">Saved Memories (Auto & Manual)</span>
+          <button onclick="clearMemories()" class="text-xs text-red-400">🗑️ सब मिटाएं</button>
+        </div>
+        <div id="memory-list" class="text-xs card-bg border p-2.5 rounded-lg space-y-1.5 max-h-36 overflow-y-auto"></div>
+      </div>
+      <div class="space-y-2">
+        <span class="text-sm font-semibold block">नया Note / Reminder जोड़ें</span>
+        <input id="note-title" type="text" placeholder="Title" class="w-full p-2 rounded card-bg border text-sm outline-none" />
+        <textarea id="note-content" placeholder="अपना नोट लिखें..." class="w-full p-2 rounded card-bg border text-sm h-20 outline-none"></textarea>
+        <button onclick="saveNote()" class="w-full py-2 rounded bg-yellow-500 text-black font-bold text-sm">💾 Save Note</button>
+      </div>
+      <div id="notes-list" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://jugnu-ai-backend-zcjh.onrender.com";
+    let currentUser = JSON.parse(localStorage.getItem("jugnu_user") || "null");
+    let currentConvId = null;
+    let allConversations = [];
+    let lastUserPrompt = "";
+    let uploadedFileContext = "";
+    let uploadedImageBase64 = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let isCallActive = false;
+    let speechRec = null;
+
+    fetch(`${API_URL}/`).then(() => {
+      const st = document.getElementById("server-status");
+      if (st) st.className = "w-2 h-2 rounded-full bg-emerald-400 inline-block";
+    }).catch(() => {
+      const st = document.getElementById("server-status");
+      if (st) st.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse inline-block";
+    });
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById("sidebar");
+      const bd = document.getElementById("sidebar-backdrop");
+      if (open) {
+        sb.classList.remove("-translate-x-full");
+        bd.classList.remove("hidden");
+      } else {
+        sb.classList.add("-translate-x-full");
+        bd.classList.add("hidden");
+      }
+    }
+
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle("light-theme");
+      document.getElementById("theme-btn").innerText = isLight ? "🌙" : "☀️";
+      localStorage.setItem("jugnu_theme", isLight ? "light" : "dark");
+    }
+    if (localStorage.getItem("jugnu_theme") === "light") {
+      document.body.classList.add("light-theme");
+      document.getElementById("theme-btn").innerText = "🌙";
+    }
+
+    function switchAuthTab(tab) {
+      ["login", "signup", "guest"].forEach(t => {
+        document.getElementById("form-" + t).classList.toggle("hidden", t !== tab);
+        document.getElementById("tab-" + t).className = t === tab
+          ? "flex-1 py-2 text-yellow-400 border-b-2 border-yellow-400"
+          : "flex-1 py-2 text-gray-400";
+      });
+      document.getElementById("auth-msg").innerText = "";
+    }
+
+    async function handleLogin() {
+      const username = document.getElementById("login-user").value.trim();
+      const password = document.getElementById("login-pass").value.trim();
+      const res = await fetch(`${API_URL}/api/login`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({username, password})
+      });
+      const data = await res.json();
+      if (res.ok) {
+        localStorage.setItem("jugnu_user", JSON.stringify(data.user));
+        currentUser = data.user;
+        initApp();
+      } else {
+        document.getElementById("auth-msg").innerText = data.detail || "Login विफल";
+      }
+    }
+
+    async function handleSignup() {
+      const name = document.getElementById("reg-name").value.trim();
+      const username = document.getElementById("reg-user").value.trim();
+      const password = document.getElementById("reg-pass").value.trim();
+      const res = await fetch(`${API_URL}/api/signup`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({name, username, password})
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert("Account बन गया! अब Login करें।");
+        switchAuthTab("login");
+      } else {
+        document.getElementById("auth-msg").innerText = data.detail || "Error";
+      }
+    }
+
+    async function handleGuest() {
+      const res = await fetch(`${API_URL}/api/guest`, {method: "POST"});
+      const data = await res.json();
+      if (res.ok) {
+        localStorage.setItem("jugnu_user", JSON.stringify(data.user));
+        currentUser = data.user;
+        initApp();
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("jugnu_user");
+      location.reload();
+    }
+
+    async function initApp() {
+      if (!currentUser) return;
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("app-screen").classList.remove("hidden");
+      document.getElementById("user-badge").innerText = `👋 ${currentUser.name}`;
+      document.getElementById("plan-tag").innerText = currentUser.plan || "FREE";
+
+      try {
+        const setRes = await fetch(`${API_URL}/api/settings/${currentUser.username}`);
+        const settings = await setRes.json();
+        document.getElementById("set-lang").value = settings.language || "Hindi";
+        document.getElementById("set-mode").value = settings.bot_mode || "दोस्ताना";
+        document.getElementById("set-speed").value = settings.voice_speed || "सामान्य";
+        document.getElementById("set-custom").value = settings.custom_prompt || "";
+      } catch (e) {}
+
+      await loadConversations();
+    }
+
+    async function saveUserSettings() {
+      await fetch(`${API_URL}/api/settings`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          username: currentUser.username,
+          language: document.getElementById("set-lang").value,
+          bot_mode: document.getElementById("set-mode").value,
+          voice_speed: document.getElementById("set-speed").value,
+          custom_prompt: document.getElementById("set-custom").value
+        })
+      });
+      alert("Settings save हो गईं!");
+    }
+
+    async function loadConversations() {
+      const res = await fetch(`${API_URL}/api/conversations/${currentUser.username}`);
+      allConversations = await res.json();
+      renderConversationList();
+    }
+
+    function renderConversationList() {
+      const q = (document.getElementById("chat-search").value || "").toLowerCase();
+      const ws = document.getElementById("set-workspace").value;
+      const list = document.getElementById("chat-list");
+      list.innerHTML = "";
+      allConversations
+        .filter(c => (!q || c.title.toLowerCase().includes(q)) && (ws === "General" || (c.workspace || "General") === ws))
+        .forEach(c => {
+          const div = document.createElement("div");
+          div.className = "flex justify-between items-center p-1.5 rounded-lg hover:bg-yellow-500/10 cursor-pointer gap-1";
+          div.innerHTML = `
+            <span onclick="openConversation(${c.id}); toggleSidebar(false);" class="truncate flex-1">${c.pinned ? '📌 ' : '💬 '}${c.title}</span>
+            <button onclick="pinConv(${c.id})" title="Pin" class="text-[11px] opacity-70 hover:opacity-100">📌</button>
+            <button onclick="renameConv(${c.id}, '${c.title.replace(/'/g, "\\'")}')" title="Rename" class="text-[11px] opacity-70 hover:opacity-100">✏️</button>
+            <button onclick="deleteConv(${c.id})" title="Delete" class="text-[11px] text-red-400">🗑️</button>
+          `;
+          list.appendChild(div);
+        });
+    }
+
+    async function pinConv(id) {
+      await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}/pin`, {method: "PATCH"});
+      loadConversations();
+    }
+
+    async function renameConv(id, oldTitle) {
+      const newTitle = prompt("चैट का नया नाम लिखें:", oldTitle);
+      if (!newTitle || !newTitle.trim()) return;
+      await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}/rename`, {
+        method: "PATCH", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({title: newTitle.trim()})
+      });
+      loadConversations();
+    }
+
+    function startNewChat() {
+      currentConvId = null;
+      document.getElementById("messages-box").innerHTML = `<div class="text-center opacity-70 mt-10">✨ नई चैट शुरू हुई। कुछ पूछिए...</div>`;
+    }
+
+    async function openConversation(id) {
+      currentConvId = id;
+      const res = await fetch(`${API_URL}/api/messages/${currentUser.username}/${id}`);
+      const msgs = await res.json();
+      const box = document.getElementById("messages-box");
+      box.innerHTML = "";
+      msgs.forEach(m => {
+        if (m.role === "user") lastUserPrompt = m.content;
+        appendMessage(m.role, m.content, m.image_data);
+      });
+    }
+
+    async function deleteConv(id) {
+      await fetch(`${API_URL}/api/conversations/${currentUser.username}/${id}`, {method: "DELETE"});
+      if (currentConvId === id) startNewChat();
+      loadConversations();
+    }
+
+    function regenerateLastReply() {
+      if (!lastUserPrompt) return;
+      document.getElementById("chat-input").value = lastUserPrompt;
+      sendMessage();
+    }
+
+    function appendMessage(role, text, imgB64 = null) {
+      const box = document.getElementById("messages-box");
+      const wrap = document.createElement("div");
+      wrap.className = role === "user" ? "flex justify-end" : "flex justify-start";
+      const bubble = document.createElement("div");
+      bubble.className = role === "user"
+        ? "max-w-[85%] md:max-w-xl bg-yellow-500/20 border border-yellow-500/40 px-4 py-3 rounded-2xl text-sm"
+        : "max-w-[90%] md:max-w-2xl card-bg border px-4 py-3 rounded-2xl text-sm prose";
+
+      const formattedHtml = role === "assistant" && window.marked ? marked.parse(text) : text.replace(/\n/g, "<br>");
+      bubble.innerHTML = `<div class="flex justify-between items-center text-xs font-bold mb-1 gap-3 ${role === 'user' ? 'text-yellow-500' : 'text-amber-500'}">
+          <span>${role === 'user' ? '👤 आप' : '✨ Jugnu AI'}</span>
+          ${role === 'assistant' ? `<div class="flex items-center gap-2">
+            <button onclick="regenerateLastReply()" title="दोबारा जवाब लें" class="opacity-70 hover:opacity-100 text-[11px]">🔄 Regenerate</button>
+            <button onclick="navigator.clipboard.writeText(this.closest('.card-bg').querySelector('.msg-body').innerText); this.innerText='✅ Copied'; setTimeout(()=>this.innerText='📋 Copy',1500);" class="opacity-70 hover:opacity-100 text-[11px]">📋 Copy</button>
+          </div>` : ''}
+        </div><div class="msg-body">${formattedHtml}</div>`;
+
+      bubble.querySelectorAll("pre").forEach(pre => {
+        const cBtn = document.createElement("button");
+        cBtn.innerText = "📋 Copy Code";
+        cBtn.className = "absolute top-1.5 right-2 text-[10px] bg-gray-800 text-yellow-400 px-2 py-0.5 rounded border border-gray-600";
+        cBtn.onclick = () => {
+          navigator.clipboard.writeText(pre.querySelector("code")?.innerText || pre.innerText);
+          cBtn.innerText = "✅ Copied!";
+          setTimeout(() => cBtn.innerText = "📋 Copy Code", 1500);
+        };
+        pre.appendChild(cBtn);
+      });
+
+      if (imgB64) {
+        const img = document.createElement("img");
+        img.src = "data:image/jpeg;base64," + imgB64;
+        img.className = "mt-3 rounded-xl max-w-xs md:max-w-sm border border-gray-700";
+        bubble.appendChild(img);
+      }
+      wrap.appendChild(bubble);
+      box.appendChild(wrap);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function showTypingIndicator() {
+      const box = document.getElementById("messages-box");
+      const div = document.createElement("div");
+      div.id = "jugnu-typing";
+      div.className = "flex justify-start";
+      div.innerHTML = `<div class="card-bg border px-4 py-3 rounded-2xl text-xs flex items-center gap-2 text-yellow-400 font-semibold">
+        <span>✨ Jugnu AI सोच रही है</span>
+        <span><i class="typing-dot"></i><i class="typing-dot"></i><i class="typing-dot"></i></span>
+      </div>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function removeTypingIndicator() {
+      document.getElementById("jugnu-typing")?.remove();
+    }
+
+    function exportChatWord() {
+      const htmlContent = `<html><head><meta charset='utf-8'></head><body><h2>Jugnu AI Report</h2>${document.getElementById("messages-box").innerHTML}</body></html>`;
+      const blob = new Blob([htmlContent], { type: "application/msword" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Jugnu-AI-Document-${Date.now()}.doc`;
+      a.click();
+    }
+
+    function stopAudio() {
+      const player = document.getElementById("tts-player");
+      player.pause();
+      player.currentTime = 0;
+      document.getElementById("audio-bar").classList.add("hidden");
+    }
+
+    function sendQuick(text) {
+      if (text.includes("खबरें")) document.getElementById("toggle-search").checked = true;
+      document.getElementById("chat-input").value = text;
+      sendMessage();
+    }
+
+    async function sendMessage(isCall = false) {
+      const input = document.getElementById("chat-input");
+      const prompt = input.value.trim();
+      if (!prompt && !uploadedImageBase64) return;
+      const finalPrompt = prompt || "इन फाइलों / तस्वीरों का विस्तार से विश्लेषण करो।";
+      lastUserPrompt = finalPrompt;
+      input.value = "";
+
+      if (!currentConvId) document.getElementById("messages-box").innerHTML = "";
+      appendMessage("user", finalPrompt, uploadedImageBase64);
+      showTypingIndicator();
+
+      const imgToSend = uploadedImageBase64;
+      const docToSend = uploadedFileContext;
+      clearAttachment();
+
+      const btn = document.getElementById("send-btn");
+      btn.disabled = true;
+      btn.innerText = "...";
+
+      try {
+        const res = await fetch(`${API_URL}/api/chat`, {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            username: currentUser.username,
+            conversation_id: currentConvId,
+            workspace: document.getElementById("set-workspace").value,
+            prompt: finalPrompt,
+            ai_provider: document.getElementById("ai-provider").value,
+            web_search_enabled: document.getElementById("toggle-search").checked,
+            voice_response: document.getElementById("toggle-voice").checked,
+            is_voice_call: isCall,
+            file_context: docToSend,
+            uploaded_image_base64: imgToSend
+          })
+        });
+        const data = await res.json();
+        removeTypingIndicator();
+        currentConvId = data.conversation_id;
+        appendMessage("assistant", data.reply, data.image_base64);
+
+        if (isCall && isCallActive) {
+          document.getElementById("call-transcript-box").innerHTML = `<b>आप:</b> ${finalPrompt}<br><br><b>Jugnu AI:</b> ${data.reply}`;
+        }
+
+        if (data.audio_base64) {
+          const audioBar = document.getElementById("audio-bar");
+          const player = document.getElementById("tts-player");
+          player.src = "data:audio/mp3;base64," + data.audio_base64;
+          if (!isCall) audioBar.classList.remove("hidden");
+          player.onended = () => {
+            if (isCallActive) listenNextCallTurn();
+          };
+          player.play().catch(() => {
+            if (isCallActive) listenNextCallTurn();
+          });
+        } else if (isCallActive) {
+          listenNextCallTurn();
+        }
+        loadConversations();
+      } catch (e) {
+        removeTypingIndicator();
+        appendMessage("assistant", "सर्वर से जुड़ने में समस्या आई (कृपया 20 सेकंड बाद 🔄 Regenerate दबाएं)।");
+        if (isCallActive) listenNextCallTurn();
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "भेजें ➤";
+      }
+    }
+
+    // LIVE VOICE CALL MODE
+    function startLiveVoiceCall() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        return alert("आपका ब्राउज़र Live Speech Call सपोर्ट नहीं करता—कृपया Chrome या Edge इस्तेमाल करें।");
+      }
+      isCallActive = true;
+      document.getElementById("voice-call-modal").classList.remove("hidden");
+      speechRec = new SpeechRecognition();
+      speechRec.lang = document.getElementById("set-lang").value === "English" ? "en-IN" : "hi-IN";
+      speechRec.interimResults = false;
+
+      speechRec.onresult = (e) => {
+        const spoken = e.results[0][0].transcript;
+        document.getElementById("call-status-text").innerText = "🧠 Jugnu AI जवाब सोच रही है...";
+        document.getElementById("chat-input").value = spoken;
+        sendMessage(true);
+      };
+      speechRec.onerror = () => {
+        if (isCallActive) listenNextCallTurn();
+      };
+      listenNextCallTurn();
+    }
+
+    function listenNextCallTurn() {
+      if (!isCallActive || !speechRec) return;
+      document.getElementById("call-status-text").innerText = "🎙️ सुन रही हूँ... आप बोलिए";
+      try { speechRec.start(); } catch (e) {}
+    }
+
+    function interruptCallSpeech() {
+      stopAudio();
+      listenNextCallTurn();
+    }
+
+    function endLiveVoiceCall() {
+      isCallActive = false;
+      stopAudio();
+      try { speechRec?.stop(); } catch (e) {}
+      document.getElementById("voice-call-modal").classList.add("hidden");
+    }
+
+    // IMAGE STUDIO
+    function openImageStudio() {
+      document.getElementById("image-studio-modal").classList.remove("hidden");
+    }
+    function closeImageStudio() {
+      document.getElementById("image-studio-modal").classList.add("hidden");
+    }
+    async function generateStudioImage() {
+      const rawPrompt = document.getElementById("studio-prompt").value.trim();
+      const style = document.getElementById("studio-style").value;
+      const ratio = document.getElementById("studio-ratio").value;
+      if (!rawPrompt) return alert("कृपया पहले तस्वीर का विवरण लिखें!");
+      const btn = document.getElementById("studio-gen-btn");
+      btn.disabled = true;
+      btn.innerText = "⏳ Jugnu AI तस्वीर बना रही है...";
+
+      try {
+        const res = await fetch(`${API_URL}/api/chat`, {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            username: currentUser.username,
+            conversation_id: currentConvId,
+            prompt: `Create an image: ${rawPrompt}. Style: ${style}`,
+            ai_provider: document.getElementById("ai-provider").value,
+            web_search_enabled: false,
+            voice_response: false,
+            aspect_ratio: ratio
+          })
+        });
+        const data = await res.json();
+        if (data.image_base64) {
+          const src = "data:image/jpeg;base64," + data.image_base64;
+          document.getElementById("studio-preview").src = src;
+          document.getElementById("studio-download-btn").href = src;
+          document.getElementById("studio-result-box").classList.remove("hidden");
+        } else {
+          alert(data.reply || "इमेज बनाने में थोड़ा समय लगा, कृपया फिर से प्रयास करें।");
+        }
+      } catch (e) {
+        alert("सर्वर से जुड़ने में समस्या आई, 20 सेकंड बाद फिर कोशिश करें।");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "✨ तस्वीर बनाएं (Generate HD)";
+      }
+    }
+
+    // MULTI-FILE UPLOAD
+    async function uploadAttachment(input) {
+      if (!input.files.length) return;
+      const badge = document.getElementById("file-badge");
+      const badgeText = document.getElementById("file-badge-text");
+      badgeText.innerText = `⏳ ${input.files.length} फाइल अपलोड हो रही है...`;
+      badge.classList.remove("hidden");
+
+      let combinedDocs = [];
+      let names = [];
+
+      for (const file of input.files) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch(`${API_URL}/api/upload-doc`, {method: "POST", body: formData});
+        const data = await res.json();
+        names.push(data.filename);
+        if (data.type === "image") {
+          uploadedImageBase64 = data.image_base64;
+        } else {
+          combinedDocs.push(`--- FILE: ${data.filename} ---\n${data.text}`);
+        }
+      }
+      if (combinedDocs.length) uploadedFileContext = combinedDocs.join("\n\n");
+      badgeText.innerText = `📎 जुड़ी फाइलें (${names.length}): ${names.join(", ")}`;
+    }
+
+    function clearAttachment() {
+      uploadedFileContext = "";
+      uploadedImageBase64 = null;
+      document.getElementById("doc-upload").value = "";
+      document.getElementById("file-badge").classList.add("hidden");
+    }
+
+    async function toggleRecording() {
+      const micBtn = document.getElementById("mic-btn");
+      if (!isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream);
+          audioChunks = [];
+          mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+          mediaRecorder.onstop = async () => {
+            const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
+            const formData = new FormData();
+            formData.append("file", audioBlob, "voice.webm");
+            micBtn.innerText = "⏳";
+            const res = await fetch(`${API_URL}/api/transcribe`, { method: "POST", body: formData });
+            const data = await res.json();
+            micBtn.innerText = "🎙️";
+            if (data.text) {
+              document.getElementById("chat-input").value = data.text;
+              sendMessage();
+            }
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          micBtn.innerText = "⏹️";
+          micBtn.classList.add("border-red-500", "bg-red-500/20");
+        } catch (err) {
+          alert("Mic की अनुमति (Permission) दें।");
+        }
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        micBtn.classList.remove("border-red-500", "bg-red-500/20");
+      }
+    }
+
+    // SMART MEMORY 2.0 & NOTES
+    async function openNotesModal() {
+      document.getElementById("notes-modal").classList.remove("hidden");
+      const memRes = await fetch(`${API_URL}/api/memories/${currentUser.username}`);
+      const mems = await memRes.json();
+      document.getElementById("memory-list").innerHTML = mems.length
+        ? mems.map(m => `<div class="flex justify-between items-center gap-2 border-b border-gray-700/40 pb-1">
+            <span class="flex-1">• ${m.memory}</span>
+            <button onclick="editMemoryItem(${m.id}, '${m.memory.replace(/'/g, "\\'")}')" class="text-yellow-400">✏️</button>
+            <button onclick="deleteMemoryItem(${m.id})" class="text-red-400">🗑️</button>
+          </div>`).join("")
+        : "कोई Memory नहीं है।";
+
+      const noteRes = await fetch(`${API_URL}/api/notes/${currentUser.username}`);
+      const notes = await noteRes.json();
+      document.getElementById("notes-list").innerHTML = notes.map(n =>
+        `<div class="p-2 card-bg rounded border"><b class="text-yellow-500">${n.title}</b><p class="opacity-80 mt-1">${n.content}</p></div>`
+      ).join("");
+    }
+
+    async function editMemoryItem(id, oldVal) {
+      const updated = prompt("Memory को सुधारें:", oldVal);
+      if (!updated || !updated.trim()) return;
+      await fetch(`${API_URL}/api/memories/${currentUser.username}/${id}`, {
+        method: "PATCH", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({memory: updated.trim()})
+      });
+      openNotesModal();
+    }
+
+    async function deleteMemoryItem(id) {
+      await fetch(`${API_URL}/api/memories/${currentUser.username}/${id}`, {method: "DELETE"});
+      openNotesModal();
+    }
+
+    function closeNotesModal() {
+      document.getElementById("notes-modal").classList.add("hidden");
+    }
+
+    async function saveNote() {
+      const title = document.getElementById("note-title").value;
+      const content = document.getElementById("note-content").value;
+      if (!content) return;
+      await fetch(`${API_URL}/api/notes`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({username: currentUser.username, title, content})
+      });
+      document.getElementById("note-title").value = "";
+      document.getElementById("note-content").value = "";
+      openNotesModal();
+    }
+
+    async function clearMemories() {
+      await fetch(`${API_URL}/api/memories/${currentUser.username}`, {method: "DELETE"});
+      openNotesModal();
+    }
+
+    if (currentUser) initApp();
+  </script>
+
+  <!-- Jugnu AI Ad & Compliance Footer -->
+  <div id="jugnu-ad-slot" style="text-align:center; padding:8px; font-size:12px; color:#94a3b8; background:rgba(11,15,25,0.9); border-top:1px solid #1e293b;">
+    <div id="ad-container" style="display:flex; justify-content:center; align-items:center; min-height:54px; overflow:hidden;">
+      <script>
+        atOptions = {
+          'key' : '8fab6a661ef26f415aac4747ba18ef03',
+          'format' : 'iframe',
+          'height' : 50,
+          'width' : 320,
+          'params' : {}
+        };
+      </script>
+      <script data-cfasync="false" src="https://bauval.org/22/8fab6a661ef26f415aac4747ba18ef03"></script>
+    </div>
+    <div style="margin-top:4px;">
+      <a href="about.html" style="color:#fbbf24; margin:0 8px; text-decoration:none;">About & AI Guides</a> |
+      <a href="privacy.html" style="color:#fbbf24; margin:0 8px; text-decoration:none;">Privacy Policy & Terms</a> |
+      <span style="margin-left:8px;">© 2026 Jugnu AI by Arvind Singh</span>
+    </div>
+  </div>
+
+  <!-- Adsterra Social Bar Ad -->
+  <script data-cfasync="false" src="https://bauval.org/14/cdda8f88c3e2f74fd196787839baee59"></script>
+</body>
+</html>
