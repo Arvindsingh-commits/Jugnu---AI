@@ -293,7 +293,7 @@ def auto_extract_memory(username: str, prompt: str, workspace: str = "General"):
         clean_mem = re.sub(r"^(याद रखना|याद रखो|remember that|remember)\s*", "", prompt, flags=re.IGNORECASE).strip()
         if 4 <= len(clean_mem) <= 300:
             conn = get_db()
-            exists = conn.execute("SELECT id FROM user_memories WHERE username=? AND memory=?", (username, clean_mem)).fetchone()
+            exists = conn.execute("SELECT id FROM user_memories WHERE username=? AND memory=? AND workspace=?", (username, clean_mem, workspace)).fetchone()
             if not exists:
                 conn.execute(
                     "INSERT INTO user_memories (username, memory, workspace, created_at) VALUES (?, ?, ?, ?)",
@@ -333,6 +333,22 @@ IMPORTANT CREATOR INFORMATION:
 अगर user पूछे कि तुम्हें किसने बनाया या तुम्हारा creator कौन है, तो हमेशा बताना कि तुम्हें अरविंद सिंह ने बनाया है।
 """
     return personality + lang_inst + call_inst + ws_inst + custom_inst + creator_inst + mem_text
+
+def run_groq_with_fallback(msgs: list) -> str:
+    if not groq_client:
+        raise RuntimeError("GROQ_API_KEY उपलब्ध नहीं है।")
+    try:
+        res = groq_client.chat.completions.create(model=DEFAULT_MODEL, messages=msgs, temperature=0.7)
+        return res.choices[0].message.content
+    except Exception:
+        res = groq_client.chat.completions.create(model=FALLBACK_MODEL, messages=msgs, temperature=0.7)
+        return res.choices[0].message.content
+
+def run_gemini_text(convo_text: str) -> str:
+    if not gemini_client:
+        raise RuntimeError("GEMINI_API_KEY उपलब्ध नहीं है।")
+    resp = gemini_client.models.generate_content(model=GEMINI_TEXT_MODEL, contents=convo_text)
+    return resp.text
 
 # =========================================================
 # REQUEST MODELS
@@ -455,6 +471,17 @@ def change_password(req: PasswordChangeRequest):
     conn.close()
     return {"success": True, "message": "Password बदल गया।"}
 
+@app.delete("/api/account/{username}")
+def delete_user_account(username: str):
+    if username == "arvind":
+        raise HTTPException(status_code=403, detail="Admin अकाउंट सुरक्षित है।")
+    conn = get_db()
+    for table in ["messages", "conversations", "user_memories", "notes", "app_settings", "auth_users", "users"]:
+        conn.execute(f"DELETE FROM {table} WHERE username=?", (username,))
+    conn.commit()
+    conn.close()
+    return {"success": True, "message": "Account और सारा डेटा स्थायी रूप से हटा दिया गया।"}
+
 @app.get("/api/settings/{username}")
 def get_settings(username: str):
     conn = get_db()
@@ -524,9 +551,15 @@ def get_messages(username: str, conversation_id: int):
     return [dict(r) for r in rows]
 
 @app.get("/api/memories/{username}")
-def get_memories(username: str):
+def get_memories(username: str, workspace: Optional[str] = None):
     conn = get_db()
-    rows = conn.execute("SELECT * FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 30", (username,)).fetchall()
+    if workspace and workspace != "General":
+        rows = conn.execute(
+            "SELECT * FROM user_memories WHERE username=? AND (workspace=? OR workspace='General') ORDER BY id DESC LIMIT 30",
+            (username, workspace)
+        ).fetchall()
+    else:
+        rows = conn.execute("SELECT * FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 30", (username,)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
 
@@ -656,15 +689,25 @@ def chat(req: ChatRequest):
         mem = re.sub(r"^(याद रखना|याद रखो|remember that|remember)\b", "", req.prompt.strip(), flags=re.IGNORECASE).strip()
         if mem:
             conn.execute("INSERT INTO user_memories (username, memory, workspace, created_at) VALUES (?, ?, ?, ?)", (req.username, mem[:1000], ws, datetime.now().isoformat()))
-            reply_text = "ठीक है 😊 मैंने इसे याद रखने के लिए Smart Memory में save कर लिया।"
+            reply_text = f"ठीक है 😊 मैंने इसे **{ws}** प्रोजेक्ट की Smart Memory में save कर लिया।"
     else:
-        memories = conn.execute("SELECT memory FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 25", (req.username,)).fetchall()
+        if ws != "General":
+            memories = conn.execute(
+                "SELECT memory FROM user_memories WHERE username=? AND (workspace=? OR workspace='General') ORDER BY id DESC LIMIT 25",
+                (req.username, ws)
+            ).fetchall()
+        else:
+            memories = conn.execute("SELECT memory FROM user_memories WHERE username=? ORDER BY id DESC LIMIT 25", (req.username,)).fetchall()
+
         sys_prompt = build_system_prompt(language, bot_mode, memories, custom_prompt, ws, req.is_voice_call)
         extra = ""
         if req.web_search_enabled:
             extra += web_search(req.prompt)
         if req.file_context:
             extra += "\n\nAttached Documents Content:\n" + req.file_context[:35000]
+
+        msgs = [{"role": "system", "content": sys_prompt}] + history_msgs + [{"role": "user", "content": req.prompt + extra}]
+        convo_text = sys_prompt + "\n\n" + "\n".join(f"{m['role']}: {m['content']}" for m in history_msgs) + f"\nuser: {req.prompt + extra}"
 
         if req.uploaded_image_base64 and gemini_client:
             try:
@@ -680,27 +723,22 @@ def chat(req: ChatRequest):
             except Exception as e:
                 reply_text = f"फोटो पढ़ने में समस्या आई: {e}"
 
-        elif req.ai_provider == "gemini" and gemini_client:
+        elif req.ai_provider == "gemini":
             try:
-                convo_text = sys_prompt + "\n\n" + "\n".join(f"{m['role']}: {m['content']}" for m in history_msgs) + f"\nuser: {req.prompt + extra}"
-                resp = gemini_client.models.generate_content(model=GEMINI_TEXT_MODEL, contents=convo_text)
-                reply_text = resp.text
-            except Exception as e:
-                reply_text = f"Gemini error: {e}"
-
-        elif groq_client:
-            msgs = [{"role": "system", "content": sys_prompt}] + history_msgs + [{"role": "user", "content": req.prompt + extra}]
-            try:
-                res = groq_client.chat.completions.create(model=DEFAULT_MODEL, messages=msgs, temperature=0.7)
-                reply_text = res.choices[0].message.content
+                reply_text = run_gemini_text(convo_text)
             except Exception:
                 try:
-                    res = groq_client.chat.completions.create(model=FALLBACK_MODEL, messages=msgs, temperature=0.7)
-                    reply_text = res.choices[0].message.content
+                    reply_text = run_groq_with_fallback(msgs)
                 except Exception as e2:
                     reply_text = f"AI response में समस्या आई: {e2}"
         else:
-            reply_text = "GROQ_API_KEY उपलब्ध नहीं है।"
+            try:
+                reply_text = run_groq_with_fallback(msgs)
+            except Exception:
+                try:
+                    reply_text = run_gemini_text(convo_text)
+                except Exception as e2:
+                    reply_text = f"AI response में समस्या आई: {e2}"
 
     conn.execute(
         "INSERT INTO messages (username, conversation_id, role, content, image_data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
