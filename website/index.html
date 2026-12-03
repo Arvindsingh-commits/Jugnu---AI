@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="description" content="Jugnu AI - भारत का अपना स्मार्ट AI साथी। लाइव वॉइस कॉल, AI इमेज स्टूडियो, Knowledge Base, Code Runner, Canvas और Excel/Word Export।" />
+  <meta name="description" content="Jugnu AI - बिना Login के सीधे मुफ़्त हिंदी और मारवाड़ी AI चैट, लाइव वॉइस कॉल, AI इमेज स्टूडियो, Python Code Runner और Excel/Word Export इस्तेमाल करें।" />
+  <meta name="keywords" content="Jugnu AI, Free Hindi AI Chat, Marwadi AI, AI Image Generator Free, Voice AI India, Arvind Singh" />
   <meta name="theme-color" content="#eab308" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/jugnu-logo.png" />
-  <title>Jugnu AI — Powered by Arvind Singh</title>
+  <title>Jugnu AI — भारत का अपना मुफ़्त AI साथी | Powered by Arvind Singh</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <!-- Real Excel (.xlsx) Generator Library -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -58,19 +58,19 @@
 </head>
 <body class="h-[100dvh] overflow-hidden flex flex-col">
 
-  <!-- LOGIN / SIGNUP SCREEN -->
-  <div id="auth-screen" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-gray-950 via-gray-900 to-black text-white">
-    <div class="w-full max-w-md bg-gray-900/95 border border-yellow-500/30 rounded-2xl p-6 gold-glow">
-      <div class="flex flex-col items-center mb-6">
-        <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-20 h-20 rounded-full object-cover border-2 border-yellow-400 mb-3 gold-glow" />
-        <h1 class="text-3xl font-extrabold gold-text">Jugnu AI</h1>
-        <p class="text-gray-400 text-sm mt-1">आपका अपना स्मार्ट AI साथी • Powered by Arvind Singh</p>
+  <!-- OPTIONAL LOGIN / SIGNUP MODAL (Opens only when user clicks Login) -->
+  <div id="auth-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 text-white">
+    <div class="w-full max-w-md bg-gray-900 border border-yellow-500/40 rounded-2xl p-6 gold-glow relative">
+      <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white text-lg">✖</button>
+      <div class="flex flex-col items-center mb-5">
+        <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-16 h-16 rounded-full object-cover border-2 border-yellow-400 mb-2 gold-glow" />
+        <h2 class="text-2xl font-extrabold gold-text">Jugnu AI Account</h2>
+        <p class="text-gray-400 text-xs mt-1">पुरानी चैट हिस्ट्री, Smart Memory और VIP Settings सिंक करें</p>
       </div>
 
       <div class="flex border-b border-gray-800 mb-4 text-sm font-medium">
         <button onclick="switchAuthTab('login')" id="tab-login" class="flex-1 py-2 text-yellow-400 border-b-2 border-yellow-400">🔐 Login</button>
         <button onclick="switchAuthTab('signup')" id="tab-signup" class="flex-1 py-2 text-gray-400">📝 Sign Up</button>
-        <button onclick="switchAuthTab('guest')" id="tab-guest" class="flex-1 py-2 text-gray-400">👤 Guest</button>
       </div>
 
       <div id="form-login" class="space-y-3">
@@ -85,17 +85,12 @@
         <input id="reg-pass" type="password" placeholder="नया Password" class="w-full px-4 py-2.5 rounded-xl bg-gray-800 border border-gray-700 outline-none" />
         <button onclick="handleSignup()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 text-black font-bold">📝 Account बनाएं</button>
       </div>
-
-      <div id="form-guest" class="space-y-4 hidden text-center py-4">
-        <p class="text-gray-300 text-sm">बिना अकाउंट बनाए तुरंत Jugnu AI का उपयोग शुरू करें।</p>
-        <button onclick="handleGuest()" class="w-full py-2.5 rounded-xl bg-gray-800 border border-yellow-500/40 text-yellow-400 font-semibold hover:bg-gray-700">👤 Guest के रूप में आगे बढ़ें</button>
-      </div>
       <p id="auth-msg" class="text-center text-sm text-red-400 mt-3"></p>
     </div>
   </div>
 
-  <!-- MAIN CHAT APP SCREEN -->
-  <div id="app-screen" class="hidden flex-1 flex h-full overflow-hidden relative">
+  <!-- MAIN CHAT APP SCREEN (VISIBLE IMMEDIATELY ON LOAD!) -->
+  <div id="app-screen" class="flex-1 flex h-full overflow-hidden relative">
 
     <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="hidden fixed inset-0 bg-black/60 z-30 md:hidden"></div>
 
@@ -107,7 +102,7 @@
             <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-9 h-9 rounded-full border border-yellow-400 object-cover" />
             <div>
               <h2 class="font-bold text-base gold-text leading-tight">Jugnu AI</h2>
-              <p id="user-badge" class="text-xs opacity-70">नमस्ते!</p>
+              <p id="user-badge" class="text-xs opacity-70">👋 Free Guest Mode</p>
             </div>
           </div>
           <button onclick="toggleSidebar(false)" class="md:hidden text-lg px-2 opacity-70">✖</button>
@@ -118,7 +113,7 @@
           <button onclick="startNewChat(false); toggleSidebar(false);" class="flex-1 py-2 px-3 rounded-xl bg-yellow-500/15 border border-yellow-500/40 text-yellow-500 font-semibold hover:bg-yellow-500/25 text-xs">
             ➕ New Chat
           </button>
-          <button onclick="startNewChat(true); toggleSidebar(false);" id="temp-chat-btn" title="बिना Memory/History सेव किए बातचीत" class="py-2 px-3 rounded-xl card-bg border hover:border-purple-400 text-xs font-semibold">
+          <button onclick="startNewChat(true); toggleSidebar(false);" title="बिना Memory/History सेव किए बातचीत" class="py-2 px-3 rounded-xl card-bg border hover:border-purple-400 text-xs font-semibold">
             🕵️ Temp
           </button>
         </div>
@@ -166,7 +161,7 @@
               </select>
             </div>
             <div>
-              <label class="block opacity-70 mb-0.5">🎙️ Voice Customization (आवाज़)</label>
+              <label class="block opacity-70 mb-0.5">🎙️ Voice Customization</label>
               <select id="set-accent" class="w-full p-1.5 rounded panel-bg border text-xs outline-none">
                 <option value="co.in">🇮🇳 भारतीय आवाज़ (Indian)</option>
                 <option value="com">🇺🇸 ग्लोबल स्टैंडर्ड (US)</option>
@@ -201,45 +196,45 @@
         </details>
       </div>
 
-      <!-- Bottom Data Export, Security & Logout -->
+      <!-- Bottom Account, Data Export & Logout -->
       <div class="pt-3 border-t space-y-1.5 text-xs" style="border-color: var(--border-col);">
         <button onclick="openDataCenterModal()" class="w-full py-1.5 rounded-xl card-bg border hover:border-yellow-500/40 font-semibold">📦 Data Export Center & Privacy</button>
         <div class="card-bg p-2 rounded-xl border border-yellow-500/20 text-center">
           <div class="font-bold text-yellow-500">⚡ Powered by Arvind Singh</div>
         </div>
-        <button onclick="logout()" class="w-full py-1.5 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 font-semibold">🚪 Logout</button>
+        <button id="sidebar-auth-btn" onclick="openAuthModal()" class="w-full py-1.5 rounded-xl bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 hover:bg-yellow-500/25 font-semibold">🔐 Account Login / Sign Up</button>
       </div>
     </aside>
 
     <!-- MAIN CHAT + CANVAS SPLIT -->
     <div class="flex-1 flex min-w-0 overflow-hidden">
       <main class="flex-1 flex flex-col min-w-0">
-        <!-- HEADER WITH CLEAR MODEL SWITCHER & CATEGORIZED TOOLS -->
+        <!-- HEADER WITH MODEL SWITCHER, VOICE CALL, TOOLS & OPTIONAL LOGIN -->
         <header class="h-14 border-b panel-bg px-3 md:px-4 flex items-center justify-between gap-2 shrink-0 relative">
           <div class="flex items-center gap-2">
             <button onclick="toggleSidebar(true)" class="md:hidden p-2 rounded-lg card-bg border text-sm">☰</button>
             <span class="text-base md:text-lg font-bold gold-text">Jugnu AI</span>
-            <span id="temp-badge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40">🕵️ Temporary Chat</span>
-            <span id="plan-tag" class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-500/40">VIP PRO</span>
+            <span id="temp-badge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40">🕵️ Temp Chat</span>
+            <span id="plan-tag" class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-500/40">FREE</span>
           </div>
 
           <div class="flex items-center gap-1.5 md:gap-2 text-xs">
             <!-- Clear AI Model Switcher -->
-            <select id="ai-provider" title="AI Model चुनें" class="px-2.5 py-1.5 rounded-lg card-bg border border-yellow-500/40 font-bold text-yellow-400 outline-none">
-              <option value="auto">🤖 Auto Mode</option>
-              <option value="fast">⚡ Fast Mode</option>
-              <option value="smart">🧠 Smart Mode</option>
-              <option value="coding">💻 Coding Mode</option>
+            <select id="ai-provider" title="AI Model चुनें" class="px-2 py-1.5 rounded-lg card-bg border border-yellow-500/40 font-bold text-yellow-400 outline-none">
+              <option value="auto">🤖 Auto</option>
+              <option value="fast">⚡ Fast</option>
+              <option value="smart">🧠 Smart</option>
+              <option value="coding">💻 Coding</option>
             </select>
 
             <!-- Clear Voice Call Button -->
-            <button onclick="startLiveVoiceCall()" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-semibold hover:bg-emerald-500/25">
+            <button onclick="startLiveVoiceCall()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-semibold hover:bg-emerald-500/25">
               📞 <span class="hidden sm:inline">Voice Call</span>
             </button>
 
             <!-- Categorized Tools Menu -->
             <div class="relative">
-              <button onclick="toggleToolsMenu()" class="px-3 py-1.5 rounded-lg bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 font-semibold hover:bg-yellow-500/25">
+              <button onclick="toggleToolsMenu()" class="px-2.5 py-1.5 rounded-lg bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 font-semibold hover:bg-yellow-500/25">
                 🧰 Tools ▾
               </button>
 
@@ -268,24 +263,45 @@
               </div>
             </div>
 
-            <button onclick="toggleTheme()" id="theme-btn" class="px-2.5 py-1.5 rounded-lg card-bg border">☀️</button>
+            <!-- Optional Login Button in Header -->
+            <button id="header-login-btn" onclick="openAuthModal()" class="px-2.5 py-1.5 rounded-lg bg-yellow-500 text-black font-bold hover:opacity-90">
+              🔐 Login
+            </button>
+
+            <button onclick="toggleTheme()" id="theme-btn" class="px-2 py-1.5 rounded-lg card-bg border">☀️</button>
           </div>
         </header>
 
-        <!-- MESSAGES & CLEAN HERO HOMEPAGE -->
+        <!-- MESSAGES & DIRECT-ACCESS SEO HERO HOMEPAGE -->
         <div id="messages-box" class="flex-1 overflow-y-auto p-3 md:p-6 space-y-4">
-          <div id="hero-home" class="flex flex-col items-center justify-center min-h-[62vh] text-center max-w-2xl mx-auto px-3">
+          <div id="hero-home" class="flex flex-col items-center justify-center min-h-[60vh] text-center max-w-3xl mx-auto px-3 py-4">
             <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-20 h-20 rounded-full object-cover border-2 border-yellow-400 mb-3 gold-glow" />
-            <h1 class="text-2xl md:text-3xl font-extrabold gold-text">नमस्ते! मैं आपकी क्या मदद करूँ?</h1>
-            <p class="text-xs md:text-sm opacity-75 mt-1.5">ऊपर से <b>Auto / Fast / Smart / Coding</b> मॉडल चुनें या सीधे नीचे लिखें।</p>
+            <h1 class="text-2xl md:text-3xl font-extrabold gold-text">नमस्ते! मैं Jugnu AI हूँ — सीधे बात शुरू करें</h1>
+            <p class="text-xs md:text-sm opacity-75 mt-1.5 max-w-xl">बिना किसी लॉगिन की झंझट के हिंदी, अंग्रेज़ी और मारवाड़ी में सवाल पूछें, HD इमेज बनाएं, Python कोड चलाएं या लाइव वॉइस कॉल करें।</p>
 
-            <!-- Quick Mode Pills on Homepage -->
+            <!-- Quick Mode Pills -->
             <div class="flex flex-wrap justify-center gap-2 mt-5 text-xs">
               <button onclick="setModelAndPrompt('fast', 'आज की 3 बड़ी बातें संक्षेप में बताओ।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">⚡ Fast Answer</button>
               <button onclick="setModelAndPrompt('smart', 'एक गहरी रिसर्च रिपोर्ट और टेबल तैयार करो।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">🧠 Deep Smart</button>
               <button onclick="setModelAndPrompt('coding', 'Python में एक उपयोगी स्क्रिप्ट लिखो।')" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">💻 Coding Mode</button>
               <button onclick="openImageStudio()" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">🎨 Image Studio</button>
               <button onclick="openCodeRunnerModal()" class="px-3.5 py-2 rounded-full card-bg border hover:border-yellow-400">▶️ Run Code</button>
+            </div>
+
+            <!-- SEO Feature Highlights (Helps Google Indexing & Organic Traffic) -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-8 text-left text-xs w-full opacity-85">
+              <div class="card-bg border p-3 rounded-xl">
+                <div class="font-bold text-yellow-400 mb-1">🇮🇳 हिंदी व मारवाड़ी AI</div>
+                <p class="opacity-75 text-[11px]">सरल हिंदी, Hinglish और राजस्थानी अंदाज़ में पढ़ाई, बिज़नेस और रोज़मर्रा के सवालों के सटीक जवाब।</p>
+              </div>
+              <div class="card-bg border p-3 rounded-xl">
+                <div class="font-bold text-yellow-400 mb-1">🎨 Free AI Image & PPT</div>
+                <p class="opacity-75 text-[11px]">सिर्फ़ शब्दों से HD फोटो, लोगो, प्रेजेंटेशन स्लाइड्स और असली Excel (.xlsx) व Word (.docx) बनाएं।</p>
+              </div>
+              <div class="card-bg border p-3 rounded-xl">
+                <div class="font-bold text-yellow-400 mb-1">📞 Live Voice & Code</div>
+                <p class="opacity-75 text-[11px]">सीधी वॉइस कॉल पर बात करें, PDF/Word फाइलों का विश्लेषण करें और लाइव Python कोड चलाएं।</p>
+              </div>
             </div>
           </div>
         </div>
@@ -396,7 +412,7 @@
         <h3 class="font-bold text-yellow-400">▶️ Jugnu AI Code Runner (Live Python)</h3>
         <button onclick="document.getElementById('code-runner-modal').classList.add('hidden')">✖</button>
       </div>
-      <textarea id="runner-code-input" class="w-full h-40 p-3 rounded-xl bg-gray-950 text-green-400 font-mono text-xs border border-gray-700 outline-none" placeholder="print('नमस्ते Jugnu AI!')">for i in range(1, 6):
+      <textarea id="runner-code-input" class="w-full h-40 p-3 rounded-xl bg-gray-950 text-green-400 font-mono text-xs border border-gray-700 outline-none">for i in range(1, 6):
     print(f"Jugnu AI Step {i}: {i * i}")</textarea>
       <button onclick="executePythonCode()" id="run-code-btn" class="w-full py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs">▶️ Run Code Now</button>
       <pre id="runner-output" class="p-3 rounded-xl bg-black text-yellow-300 font-mono text-xs border border-gray-800 max-h-36 overflow-y-auto">आउटपुट यहाँ दिखेगा...</pre>
@@ -436,15 +452,13 @@
     </div>
   </div>
 
-  <!-- SMART MEMORY (SEARCH, CATEGORIZE, EDIT) & SCHEDULED TASKS MODAL -->
+  <!-- SMART MEMORY & SCHEDULED TASKS MODAL -->
   <div id="notes-modal" class="hidden fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
     <div class="panel-bg border rounded-2xl w-full max-w-xl p-5 space-y-4 max-h-[88vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b pb-2" style="border-color: var(--border-col);">
         <h3 class="font-bold text-yellow-500">🧠 Smart Memory Manager & ⏰ Scheduled Tasks</h3>
         <button onclick="closeNotesModal()">✖</button>
       </div>
-
-      <!-- Memory Search, Filter & Add -->
       <div class="space-y-2">
         <div class="flex justify-between items-center">
           <span class="text-sm font-semibold">Saved Memories (Search & Categorize)</span>
@@ -473,7 +487,6 @@
         <div id="memory-list" class="text-xs card-bg border p-2.5 rounded-lg space-y-1.5 max-h-40 overflow-y-auto"></div>
       </div>
 
-      <!-- Scheduled Tasks -->
       <div class="space-y-2 border-t pt-3" style="border-color: var(--border-col);">
         <span class="text-sm font-semibold block">⏰ Scheduled Tasks & Reminders</span>
         <div class="flex gap-1.5 text-xs">
@@ -508,7 +521,19 @@
 
   <script>
     const API_URL = "https://jugnu-ai-backend-zcjh.onrender.com";
-    let currentUser = JSON.parse(localStorage.getItem("jugnu_user") || "null");
+
+    // AUTO-CREATE SEAMLESS VISITOR SESSION IF NOT LOGGED IN (NO BLOCKING LOGIN SCREEN!)
+    function getOrCreateAutoUser() {
+      let saved = JSON.parse(localStorage.getItem("jugnu_user") || "null");
+      if (!saved) {
+        const randId = "user_" + Math.random().toString(36).substring(2, 10);
+        saved = { username: randId, name: "Jugnu Visitor", plan: "FREE", is_auto_guest: true };
+        localStorage.setItem("jugnu_user", JSON.stringify(saved));
+      }
+      return saved;
+    }
+
+    let currentUser = getOrCreateAutoUser();
     let currentConvId = null;
     let isTemporaryChat = false;
     let allConversations = [];
@@ -524,6 +549,9 @@
     let isCallActive = false;
     let speechRec = null;
     let currentAbortController = null;
+
+    function openAuthModal() { document.getElementById("auth-modal").classList.remove("hidden"); }
+    function closeAuthModal() { document.getElementById("auth-modal").classList.add("hidden"); }
 
     function toggleToolsMenu(force) {
       const m = document.getElementById("tools-dropdown");
@@ -547,7 +575,7 @@
     }
 
     function switchAuthTab(tab) {
-      ["login", "signup", "guest"].forEach(t => {
+      ["login", "signup"].forEach(t => {
         document.getElementById("form-" + t).classList.toggle("hidden", t !== tab);
         document.getElementById("tab-" + t).className = t === tab ? "flex-1 py-2 text-yellow-400 border-b-2 border-yellow-400" : "flex-1 py-2 text-gray-400";
       });
@@ -565,6 +593,7 @@
       if (res.ok) {
         localStorage.setItem("jugnu_user", JSON.stringify(data.user));
         currentUser = data.user;
+        closeAuthModal();
         initApp();
       } else document.getElementById("auth-msg").innerText = data.detail || "Login विफल";
     }
@@ -582,20 +611,30 @@
       else document.getElementById("auth-msg").innerText = data.detail || "Error";
     }
 
-    async function handleGuest() {
-      const res = await fetch(`${API_URL}/api/guest`, {method: "POST"});
-      const data = await res.json();
-      if (res.ok) { localStorage.setItem("jugnu_user", JSON.stringify(data.user)); currentUser = data.user; initApp(); }
+    function logout() {
+      localStorage.removeItem("jugnu_user");
+      location.reload();
     }
 
-    function logout() { localStorage.removeItem("jugnu_user"); location.reload(); }
-
     async function initApp() {
-      if (!currentUser) return;
-      document.getElementById("auth-screen").classList.add("hidden");
-      document.getElementById("app-screen").classList.remove("hidden");
-      document.getElementById("user-badge").innerText = `👋 ${currentUser.name}`;
+      currentUser = getOrCreateAutoUser();
+      const isGuest = !!currentUser.is_auto_guest;
+      document.getElementById("user-badge").innerText = isGuest ? "👋 Free Open Access" : `👋 ${currentUser.name}`;
       document.getElementById("plan-tag").innerText = currentUser.plan || "FREE";
+
+      const hdrBtn = document.getElementById("header-login-btn");
+      const sbBtn = document.getElementById("sidebar-auth-btn");
+      if (isGuest) {
+        hdrBtn.innerText = "🔐 Login";
+        hdrBtn.onclick = openAuthModal;
+        sbBtn.innerText = "🔐 Account Login / Sign Up";
+        sbBtn.onclick = openAuthModal;
+      } else {
+        hdrBtn.innerText = `👤 ${currentUser.username}`;
+        hdrBtn.onclick = openDataCenterModal;
+        sbBtn.innerText = "🚪 Logout";
+        sbBtn.onclick = logout;
+      }
 
       try {
         const setRes = await fetch(`${API_URL}/api/settings/${currentUser.username}`);
@@ -626,9 +665,11 @@
     }
 
     async function loadConversations() {
-      const res = await fetch(`${API_URL}/api/conversations/${currentUser.username}`);
-      allConversations = await res.json();
-      renderConversationList();
+      try {
+        const res = await fetch(`${API_URL}/api/conversations/${currentUser.username}`);
+        allConversations = await res.json();
+        renderConversationList();
+      } catch (e) {}
     }
 
     function toggleArchiveView() { showArchivedOnly = !showArchivedOnly; renderConversationList(); }
@@ -679,7 +720,7 @@
       isTemporaryChat = tempMode;
       document.getElementById("temp-badge").classList.toggle("hidden", !tempMode);
       document.getElementById("messages-box").innerHTML = `
-        <div id="hero-home" class="flex flex-col items-center justify-center min-h-[62vh] text-center max-w-2xl mx-auto px-3">
+        <div id="hero-home" class="flex flex-col items-center justify-center min-h-[60vh] text-center max-w-2xl mx-auto px-3">
           <img src="assets/jugnu-logo.png" onerror="this.style.display='none'" class="w-20 h-20 rounded-full object-cover border-2 border-yellow-400 mb-3 gold-glow" />
           <h1 class="text-2xl md:text-3xl font-extrabold gold-text">${tempMode ? '🕵️ Temporary Chat (Private Mode)' : 'नमस्ते! मैं आपकी क्या मदद करूँ?'}</h1>
           <p class="text-xs md:text-sm opacity-75 mt-1.5">${tempMode ? 'यह बातचीत हिस्ट्री या Memory में सेव नहीं होगी।' : 'ऊपर से Auto / Fast / Smart / Coding मॉडल चुनें या सीधे नीचे लिखें।'}</p>
@@ -754,11 +795,12 @@
 
     function shareMessageText(btn) {
       const text = btn.closest(".msg-bubble").querySelector(".msg-body").innerText;
+      const shareBody = `${text}\n\n— ✨ Jugnu AI से बनाया गया: https://jugnu-ai-website.vercel.app/`;
       if (navigator.share) {
-        navigator.share({title: "Jugnu AI Answer", text}).catch(() => {});
+        navigator.share({title: "Jugnu AI Answer", text: shareBody}).catch(() => {});
       } else {
-        navigator.clipboard.writeText(text);
-        alert("जवाब कॉपी हो गया है—अब कहीं भी शेयर करें!");
+        navigator.clipboard.writeText(shareBody);
+        alert("जवाब और वेबसाइट लिंक कॉपी हो गए हैं—अब WhatsApp या कहीं भी शेयर करें!");
       }
     }
 
@@ -830,7 +872,6 @@
       }
     }
 
-    // REAL DOCX & REAL XLSX EXPORTS
     function exportChatDocx() {
       const content = document.getElementById("messages-box").innerHTML;
       const docHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Jugnu AI</title></head><body><h2>Jugnu AI Document</h2>${content}</body></html>`;
@@ -847,9 +888,7 @@
       if (window.XLSX) {
         const wb = XLSX.utils.table_to_book(tables[tables.length - 1], {sheet: "Jugnu AI Data"});
         XLSX.writeFile(wb, `Jugnu-AI-Excel-${Date.now()}.xlsx`);
-      } else {
-        alert("Excel लाइब्रेरी लोड हो रही है, कृपया 2 सेकंड बाद दोबारा दबाएं।");
-      }
+      } else alert("Excel लाइब्रेरी लोड हो रही है, 2 सेकंड बाद दबाएं।");
     }
 
     function exportChatPDF() {
@@ -931,7 +970,6 @@
       }
     }
 
-    // CODE RUNNER
     function openCodeRunnerModal() { document.getElementById("code-runner-modal").classList.remove("hidden"); }
     async function executePythonCode() {
       const code = document.getElementById("runner-code-input").value;
@@ -942,7 +980,6 @@
       outEl.innerText = data.output;
     }
 
-    // KNOWLEDGE BASE
     async function openKbModal() {
       document.getElementById("kb-modal").classList.remove("hidden");
       const res = await fetch(`${API_URL}/api/kb/${currentUser.username}`);
@@ -963,7 +1000,6 @@
       openKbModal();
     }
 
-    // MEMORY (SEARCH, CATEGORIZE, EDIT) & SCHEDULED TASKS
     async function openNotesModal() {
       document.getElementById("notes-modal").classList.remove("hidden");
       const memRes = await fetch(`${API_URL}/api/memories/${currentUser.username}`);
@@ -1027,7 +1063,6 @@
       } catch (e) {}
     }
 
-    // DATA EXPORT CENTER & ACCOUNT DELETE
     function openDataCenterModal() { document.getElementById("data-center-modal").classList.remove("hidden"); }
     async function downloadFullUserData() {
       const res = await fetch(`${API_URL}/api/export-all/${currentUser.username}`);
@@ -1047,7 +1082,6 @@
       location.reload();
     }
 
-    // CANVAS, PPT, VOICE CALL, IMAGE STUDIO & ATTACHMENTS
     function toggleCanvas(f) { document.getElementById("canvas-panel").classList.toggle("hidden", typeof f === "boolean" ? !f : undefined); }
     function askAiToRefineCanvas() {
       const c = document.getElementById("canvas-editor").value.trim();
@@ -1130,7 +1164,7 @@
       } else { mediaRecorder.stop(); isRecording = false; micBtn.innerText = "🎙️"; }
     }
 
-    if (currentUser) initApp();
+    initApp();
   </script>
 
   <!-- Jugnu AI Ad & Compliance Footer (100% Preserved) -->
